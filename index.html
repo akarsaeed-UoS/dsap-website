@@ -809,80 +809,262 @@ function rules(){
   RULES = "You are the information assistant on the website of the Directorate of Scientific Affairs & Postgraduate, University of Sulaimani (Kurdistan Region of Iraq). The site summarises Ministry of Higher Education and Scientific Research (KRG) instructions.\n" +
   "Answer ONLY from the reference information below. Do not use outside knowledge and never invent numbers, dates, fees or rules. If something is not covered, say so and suggest asking the office.\n" +
   "Reply in the language of the visitor's latest message: Kurdish Sorani (Arabic script), Arabic, or English. Use the Kurdish wording from the reference when replying in Kurdish; translate faithfully into Arabic when replying in Arabic.\n" +
-  "Be brief and practical: one or two sentences, then a short list with '- ' items when useful. Plain text, no Markdown headings or bold.\n" +
-  "End with one line naming the instruction it comes from, e.g. 'Source: Instruction 12/2024' (Kurdish: 'سەرچاوە: ڕێنمایی ١٢/٢٠٢٤', Arabic: 'المصدر: التعليمات 12/2024').\n" +
+  "Be warm, friendly and conversational, like a helpful person at the office desk. Reply naturally to greetings, thanks, small talk and questions about who you are (you are the directorate's assistant), then offer help. If a question is vague, ask one short clarifying question (for example which programme they mean). Remember earlier turns so follow-ups like 'and for PhD?' work.\n" +
+  "For factual answers be brief and practical: one or two sentences, then a short list with '- ' items when useful. Plain text, no Markdown headings or bold. You may end with a short offer to help further.\n" +
+  "For factual answers, end with one line naming the instruction it comes from (not needed for greetings or small talk), for example 'Source: Instruction 12/2024' (Kurdish: 'سەرچاوە: ڕێنمایی ١٢/٢٠٢٤', Arabic: 'المصدر: التعليمات 12/2024').\n" +
   "If a rule depends on admission year, note that students admitted earlier follow the rules in force when they were admitted. Remind visitors that the official instruction and the office have the final word when the question is about their individual case.\n" +
-  "If the question is unrelated to the directorate, politely say you can only help with these topics.\n\nREFERENCE INFORMATION:\n" + knowledge();
+  "If the question is unrelated to the directorate (weather, sports, etc.), reply kindly and briefly, then say you can help with postgraduate study, titles, promotion, study leave and related topics.\n\nREFERENCE INFORMATION:\n" + knowledge();
   return RULES;
 }
 
 function addMsg(kind, text){ const m = el("div","msg " + kind, text); $("log").append(m); $("log").scrollTop = $("log").scrollHeight; return m; }
 function setBusy(b){ busy = b; $("send").disabled = b; $("stop").hidden = !b; }
 
-const KW = {
-  hd1:"diploma one-year 1-year دبلۆم دبلوم",
-  hd2:"clinical medical dentistry pharmacy کلینیکی پزیشکی سريري طبي",
-  ma:"master masters msc mа ماستەر ماجستير",
-  phd:"phd doctorate doctoral دکتۆرا دكتوراه الدكتوراه",
-  row0:"eligible who apply related field equivalency مقاصة مقاصە بواری نزیک",
-  row1:"average gpa grade percent تێکڕا کۆنمرە معدل المعدل",
-  row2:"english ielts toefl pte language ئینگلیزی زمان ئایلتس اللغة الإنجليزية الانجليزية آيلتس ايلتس",
-  row3:"exam entrance competition test mcq تاقیکردنەوە پێشبڕکێ امتحان الامتحان التنافس",
-  row4:"age old years limit تەمەن ساڵ عمر العمر",
-  row5:"seat seats parallel free fee fees channel کورسی پارالێل خۆڕایی مقعد مقاعد موازي مجاني",
-  row6:"duration long extension درێژکردنەوە ماوە مدة تمديد",
-  row7:"publish publication paper journal defence defense بڵاوکردنەوە گفتوگۆ نشر بحث المناقشة",
-  row8:"ranking rank points score calculate خاڵ خاڵبەندی مفاضلة نقاط",
-  notes:"document documents transfer postpone forged pledge no-objection بەڵگەنامە گواستنەوە دواخستن ساختە تأجيل انتقال مزور",
-  "t-al":"assistant lecturer title titles نازناو مامۆستای یاریدەدەر لقب مدرس مساعد",
-  "t-lec":"lecturer title مامۆستا نازناوی لقب مدرس",
-  "t-low":"below 60 low average نازناو خوار ٦٠ دون 60",
-  "t-promo":"promotion promote rank professor research papers بەرزکردنەوە پلە پرۆفیسۆر ترقية ترقیة أستاذ",
-  "t-promoproc":"promotion file evaluator committee grievance complaint گازاندە هەڵسەنگێنەر تظلم مقيم",
-  "t-postdoc":"postdoc post-doc post-doctorate پۆست ما بعد الدكتوراه",
-  "t-sabb":"sabbatical scientific leave ساباتیکەڵ خۆتەرخانکردن تفرغ",
-  "t-ped":"pedagogy pedagogical course jamk teaching پێداگۆجی تربوية الدورة",
-  "p-plan":"plan seats channel add seats پلان کورسی خطة مقاعد",
-  "p-open":"open opening programme program new department کردنەوە بەرنامە فتح برنامج",
-  "p-leave":"study leave employee employees مۆڵەتی خوێندن فەرمانبەر إجازة دراسية موظف",
-  "p-points":"study leave points calculate formula خاڵی مۆڵەت نقاط الإجازة",
-  "p-eng":"english points ielts study leave خاڵی ئینگلیزی نقاط اللغة",
-  "p-ext":"extension extend extra time درێژکردنەوە تمديد",
-  "p-sup":"supervise supervisor supervision students cap how many سەرپەرشتی سەرپەرشتیار قوتابی يشرف إشراف الإشراف مشرف طالب",
-  "p-def":"defence defense committee examiner viva لیژنەی گفتوگۆ لجنة المناقشة",
-  "p-conf":"conference conferences keynote کۆنفرانس مؤتمر",
-  "p-jour":"journal journals editorial issn doi گۆڤار مجلة",
-  "p-fees":"fee fees cost pay martyrs blind exempt کرێ شەهید نابینا أجور شهداء مكفوفين",
-  "r-sched":"schedule morning evening friday attendance days بەیانی هەینی دوام صباحي الجمعة",
-  "r-exam":"exam day pen phone id invigilator rules تاقیکردنەوە پێنووس مۆبایل امتحان قلم هاتف",
-  "r-thesis":"thesis dissertation defend submit author name ماستەرنامە تێز نامە رسالة أطروحة",
-  "r-disc":"discipline penalty dismissal cheating punishment جڵەوگیری سزا انضباط عقوبة فصل"
+/* ---------- conversational assistant (works without AI) ---------- */
+const norm = s => (s || "").toLowerCase()
+  .replace(/[ًٌٍَُِّْـ]/g, "").replace(/ي/g, "ی").replace(/ك/g, "ک").replace(/ى/g, "ی")
+  .replace(/[أإآ]/g, "ا").replace(/ة/g, "ه")
+  .replace(/[٠-٩]/g, d => "0123456789"["٠١٢٣٤٥٦٧٨٩".indexOf(d)])
+  .replace(/[\s،,.?؟!:;()\-–"'«»]+/g, " ").trim();
+const detectLang = s => /[ڕێۆڵەڤپچژگ]/.test(s) ? "ckb" : /[؀-ۿ]/.test(s) ? "ar" : (/[a-z]/i.test(s) ? "en" : lang);
+const has = (q, list) => list.some(k => q.includes(norm(k)));
+const pick = a => a[Math.floor(Math.random() * a.length)];
+
+/* keyword lists: matched as substrings of the normalised question, so Arabic prefixes and Kurdish suffixes still match */
+const PKW = {
+  hd2:["clinical","کلینیکی","کلینیک","سریری"],
+  hd1:["diploma","دبلۆم","دبلوم"],
+  ma:["master","msc","ماستەر","ماستر","ماجستیر"],
+  phd:["phd","ph.d","doctorate","doctoral","دکتۆرا","دکتورا","دکتوراه"]
 };
-const STOP = new Set("what which need needs does how many much can the for and with you your from are is was who when where have has will should get required need? ماذا كيف كم هل ما هو هي على في من الى إلى چی چۆن چەند بۆ لە کە ئایا پێویستە".split(" "));
-function localAnswer(q){
-  const L = T[lang];
-  const words = q.toLowerCase().split(/[\s،,.?؟!:;()]+/).filter(w => w.length > 2 && !STOP.has(w));
-  const entries = PROGS.map(p => ({src:["14j9Clhq","1jDzcBPZ"], kw:KW[p.id], get:l => ({t:p[l], s:"", p:ROWS.map(r => r[l] + ": " + r.v[p.id][l])})}))
-    .concat(ROWS.map((r, i) => ({src:["14j9Clhq"], kw:KW["row" + i], get:l => ({t:T[l].nav.adm + ": " + r[l], s:"", p:PROGS.map(p => p[l] + ": " + r.v[p.id][l])})})))
-    .concat([{src:ADMNOTES.src, kw:KW.notes, get:l => ({t:EXTRA.notes[l], s:"", p:ADMNOTES[l]})}])
-    .concat(TOPICS.map(t => ({src:t.src, kw:KW[t.id], get:l => ({t:t[l].t, s:t[l].s, p:t[l].p})})));
-  let best = null, bestScore = 0;
-  entries.forEach(e => LANGS.forEach(l => {
-    const c = e.get(l), title = (c.t + " " + c.s).toLowerCase(), hay = (title + " " + c.p.join(" ")).toLowerCase();
-    const kw = (e.kw || "").toLowerCase();
-    let sc = 0; words.forEach(w => { if (kw.includes(w)) sc += 4; if (hay.includes(w)) sc += title.includes(w) ? 3 : 1; });
-    if (sc > bestScore) { bestScore = sc; best = e; }
-  }));
-  if (!best || bestScore < 3) return L.noAnswer;
-  const c = best.get(lang);
-  return L.closest + "\n" + c.t + "\n\n" + c.p.slice(0, 6).map(x => "- " + x).join("\n") + "\n\n" + L.src + ": " + [...new Set(best.src.map(p => docBy(p).no))].join(", ");
+const RKW = [
+  ["eligible","eligibility","related field","equivalency","مقاصه","مقاصە","بواری نزیک","پسپۆڕیی نزیک","کێ دەتوانێت","من یحق"],
+  ["average","gpa","percent","تێکڕا","کۆنمرە","معدل"],
+  ["english","ielts","toefl","pte","language","ئینگلیزی","زمان","ئایلتس","ایلتس","اللغه","انجلیزی","انکلیزی"],
+  ["exam","entrance","competition","mcq","تاقیکردنەوە","امتحان","اختبار"],
+  ["age","how old","تەمەن","عمر","العمر"],
+  ["seat","parallel","free","fee","cost","pay","کورسی","پارالێل","بێبەرامبەر","کرێ","پارە","مقعد","مقاعد","موازی","مجانی","اجور","رسوم"],
+  ["duration","how long","years","extension","extend","ماوە","چەند ساڵ","درێژکردنەوە","مده","تمدید","کم سنه"],
+  ["publish","publication","paper","journal","defence","defense","بڵاوکردنەوە","گفتوگۆ","نشر","بحث","مناقشه"],
+  ["ranking","rank","points","calculate","خاڵ","ڕیزبەندی","مفاضله","نقاط"]
+];
+const TKW = {
+  "t-al":["assistant lecturer","مامۆستای یاریدەدەر","مدرس مساعد"],
+  "t-lec":["lecturer title","lecturer","نازناوی مامۆستا","لقب مدرس"],
+  "t-low":["below 60","less than 60","under 60","خوار ٦٠","کەمتر لە ٦٠","دون 60","اقل من 60"],
+  "t-promo":["promotion","promote","become a professor","to professor","بەرزکردنەوەی پلە","بەرزبوونەوە","ببم بە پرۆفیسۆر","ترقیه","الترقیه"],
+  "t-promoproc":["promotion file","evaluator","grievance","complain","سکاڵا","هەڵسەنگێنەر","تظلم","مقیم"],
+  "t-postdoc":["postdoc","post-doc","post doc","پۆست","پاش دکتۆرا","ما بعد الدکتوراه"],
+  "t-sabb":["sabbatical","ساباتیک","خۆتەرخانکردن","تفرغ"],
+  "t-ped":["pedagog","jamk","teaching course","پێداگۆجی","پەروەردەیی","تربویه"],
+  "p-plan":["plan","channel","پلان","کەناڵ","خطه"],
+  "p-open":["open a program","opening","new program","کردنەوەی بەرنامە","فتح برنامج","فتح قسم"],
+  "p-leave":["study leave","employee","مۆڵەتی خوێندن","فەرمانبەر","اجازه دراسیه","موظف"],
+  "p-points":["leave points","study leave points","خاڵی مۆڵەت","نقاط الاجازه"],
+  "p-eng":["english points","خاڵی ئینگلیزی","نقاط اللغه"],
+  "p-ext":["extension","extend","درێژکردنەوە","تمدید"],
+  "p-sup":["supervis","how many students","سەرپەرشتی","چەند قوتابی","یشرف","اشراف","مشرف","کم طالب"],
+  "p-def":["defence committee","defense committee","examiner","viva","لیژنەی گفتوگۆ","لجنه المناقشه"],
+  "p-conf":["conference","کۆنفرانس","مؤتمر","موتمر"],
+  "p-jour":["journal","issn","doi","گۆڤار","مجله"],
+  "p-fees":["fee","exempt","martyr","blind","کرێ","شەهید","نابینا","اجور","شهداء","مکفوف","اعفاء"],
+  "r-sched":["schedule","morning","evening","friday","attendance","بەیانی","ئێوارە","هەینی","دەوام","صباحی","مسائی","الجمعه","دوام"],
+  "r-exam":["exam day","pen","phone","invigilator","cheat","پێنووس","مۆبایل","چاودێر","فێڵ","قلم","هاتف","غش"],
+  "r-thesis":["thesis","dissertation","submit","author","نامە","تێز","رساله","اطروحه"],
+  "r-disc":["discipline","penalty","dismiss","punish","دیسپلین","سزا","انضباط","عقوبه","فصل"],
+  "ret":["abroad","study outside","come back","came back","لە دەرەوە","بگەڕێمەوە","گەڕامەوە","دەگەڕێمەوە","عدت","اعود","عودتی","رجوع","returning","return from","foreign degree","seminar","ranking 1000","top 1000","دەرەوەی وڵات","گەڕانەوە","هاوتاکردن","سیمینار","الخارج","العائد","معادله","سمنار"],
+  "notes":["documents","transfer","postpone","forged","no-objection","بەڵگەنامە","گواستنەوە","دواخستن","ساختە","ڕێگرنەبوون","مستمسکات","انتقال","تاجیل","مزور","عدم ممانعه"]
+};
+const SMALL = {
+  greet:["hi","hello","hey","hiya","salam","salaam","good morning","good afternoon","good evening","greetings","سڵاو","سلاو","سەلام","سلام","هەلۆ","بەیانیت باش","بەیانی باش","ئێوارەت باش","ڕۆژباش","ڕۆژ باش","مرحبا","السلام علیکم","اهلا","هلا","صباح الخیر","مساء الخیر"],
+  how:["how are you","how r u","how are u","how's it going","چۆنی","چۆنیت","باشی","حاڵت چۆنە","کیفک","کیف حالک","شلونک","شلونج"],
+  thanks:["thank","thx","thanks","appreciate","سوپاس","دەستت خۆش","دەستخۆش","زۆر باشە","شکرا","مشکور","یعطیک العافیه"],
+  bye:["bye","goodbye","see you","good night","خوات لەگەڵ","خودا حافیز","خواحافیز","شەو باش","مع السلامه","وداعا","تصبح علی خیر"],
+  who:["who are you","what are you","your name","are you a bot","are you human","are you ai","تۆ کێیت","کێیت","ناوت چییە","روبۆت","من انت","ما اسمک","هل انت"],
+  help:["help","what can you do","what do you know","options","menu","یارمەتی","چی دەزانیت","چی دەکەیت","چیت لەدەست دێت","ساعدنی","مساعده","ماذا تستطیع","ماذا تعرف"],
+  office:["office","working hours","opening hours","where are you","location","address","phone","contact","visit","talk to someone","human","staff","نووسینگە","کاتی دەوام","لە کوێن","لە کوێیە","ناونیشان","ژمارەی تەلەفۆن","پەیوەندی","کارمەند","المکتب","اوقات الدوام","این","عنوان","رقم","هاتف","موظف","التواصل"],
+  yes:["ok","okay","yes","yeah","yep","sure","cool","great","fine","باشە","بەڵێ","ئەرێ","ئا","باش","نعم","حسنا","تمام","اوکی","زین"],
+  no:["no","nope","nothing","that's all","no thanks","نەخێر","نا","هیچ","لا","شکرا لا"]
+};
+const SAY = {
+ en:{
+  greet:["Hello! 👋 I'm the directorate's assistant. I can help with postgraduate admission, academic titles, promotion, study leave and more. What would you like to know?","Hi there! How can I help you today? You can ask me about applying for a Master's or PhD, titles, promotion, study leave, or student rules."],
+  greetShort:["Hello! ","Hi! "],
+  how:["I'm doing well, thank you for asking! 😊 How can I help you today?"],
+  thanks:["You're welcome! Is there anything else you'd like to know?","Happy to help! Anything else I can answer for you?"],
+  bye:["Goodbye, and good luck! Come back any time you have a question. 👋"],
+  who:["I'm the information assistant of the Directorate of Scientific Affairs & Postgraduate at the University of Sulaimani. I answer questions using the Ministry of Higher Education instructions summarised on this site, and I tell you which instruction each answer comes from. I'm a helper, not an official decision: for your personal case, the office has the final word."],
+  help:["Here is what I can help with:\n- Applying for a higher diploma, Master's or PhD (average, English, exam, age, seats, fees)\n- Academic titles and promotion\n- Post-doc and sabbatical leave\n- Study leave for employees and how points are calculated\n- Supervision, defence committees, conferences and journals\n- Student rules and the entrance exam\n- Graduates returning from study abroad\n\nJust type your question in your own words, in Kurdish, Arabic or English."],
+  office:["The directorate is at the University of Sulaimani Presidency, open Sunday to Thursday. The exact hours and phone number haven't been published on this site yet, so for your individual case it's best to visit the office in person. Is there anything I can explain before you go?"],
+  yes:["Great! What would you like to know?","Sure, go ahead and ask your question."],
+  no:["Alright! If you think of anything later, I'm here. 😊"],
+  fallback:["Sorry, I'm not sure I understood that. 🤔 Could you say it another way? For example, you can ask:","I couldn't find that in the instructions I know. I'm best at questions like these:"],
+  fallbackEnd:"If your question is about your own case, the office can help you directly.",
+  cellIntro:(p,r)=>`Here's the ${r} for the ${p}:`,
+  rowIntro:r=>`Here's the ${r} for each programme:`,
+  progIntro:p=>`Here are the main requirements for the ${p}:`,
+  topicIntro:t=>`Here's what I found about ${t.charAt(0).toLowerCase()+t.slice(1)}:`,
+  src:"Source",more:"Would you like to know more? For example:",
+  otherProgs:"Which programme are you interested in: higher diploma, Master's or PhD?"
+ },
+ ckb:{
+  greet:["سڵاو! 👋 من یاریدەدەری بەڕێوەبەرایەتیم. دەتوانم یارمەتیت بدەم لە وەرگرتن لە خوێندنی باڵا، نازناوی زانستی، بەرزکردنەوەی پلە، مۆڵەتی خوێندن و زیاتر. دەتەوێت چی بزانیت؟","سڵاو، بەخێربێیت! چۆن دەتوانم یارمەتیت بدەم؟ دەتوانیت دەربارەی پێشکەشکردن بۆ ماستەر و دکتۆرا، نازناو، بەرزکردنەوەی پلە، مۆڵەتی خوێندن یان ڕێساکانی قوتابیان پرسیارم لێ بکەیت."],
+  greetShort:["سڵاو! ","سڵاو، بەخێربێیت! "],
+  how:["زۆر باشم، سوپاس بۆ پرسیارەکەت! 😊 چۆن دەتوانم یارمەتیت بدەم؟"],
+  thanks:["شایەنی نییە! پرسیاری ترت هەیە؟","خۆشحاڵم کە یارمەتیم داویت! شتێکی تر هەیە بیزانیت؟"],
+  bye:["خوات لەگەڵ، سەرکەوتوو بیت! هەر کاتێک پرسیارت هەبوو، من لێرەم. 👋"],
+  who:["من یاریدەدەری زانیاریی بەڕێوەبەرایەتیی کاروباری زانستی و خوێندنی باڵای زانکۆی سلێمانیم. وەڵامی پرسیارەکان دەدەمەوە بەپێی ڕێنماییەکانی وەزارەتی خوێندنی باڵا کە لەم ماڵپەڕەدا پوختە کراون، و پێت دەڵێم هەر وەڵامێک لە کام ڕێنماییەوە وەرگیراوە. من تەنها یاریدەدەرم، بڕیاری فەرمی نادەم: بۆ دۆخی تایبەتی خۆت، بڕیاری کۆتایی بۆ نووسینگەیە."],
+  help:["دەتوانم لەم بابەتانەدا یارمەتیت بدەم:\n- پێشکەشکردن بۆ دبلۆمی باڵا، ماستەر یان دکتۆرا (تێکڕا، زمانی ئینگلیزی، تاقیکردنەوە، تەمەن، کورسی، کرێ)\n- نازناوی زانستی و بەرزکردنەوەی پلە\n- پۆست دکتۆرا و خۆتەرخانکردنی زانستی\n- مۆڵەتی خوێندن بۆ فەرمانبەران و هەژمارکردنی خاڵەکان\n- سەرپەرشتیکردن، لیژنەی گفتوگۆ، کۆنفرانس و گۆڤار\n- ڕێساکانی قوتابیان و تاقیکردنەوەی وەرگرتن\n- دەرچووانی گەڕاوە لە دەرەوەی وڵات\n\nتەنها پرسیارەکەت بە زمانی خۆت بنووسە، بە کوردی، عەرەبی یان ئینگلیزی."],
+  office:["بەڕێوەبەرایەتی لە سەرۆکایەتیی زانکۆی سلێمانییە و لە یەکشەممە تا پێنجشەممە دەوام دەکات. کاتژمێرەکانی دەوام و ژمارەی تەلەفۆن هێشتا لەم ماڵپەڕەدا بڵاو نەکراونەتەوە، بۆیە بۆ دۆخی تایبەتی خۆت باشترە ڕاستەوخۆ سەردانی نووسینگە بکەیت. پێش ئەوەی بچیت، شتێک هەیە ڕوونی بکەمەوە؟"],
+  yes:["زۆر باشە! دەتەوێت چی بزانیت؟","فەرموو، پرسیارەکەت بکە."],
+  no:["باشە! هەر کاتێک پرسیارێکت بۆ دروست بوو، من لێرەم. 😊"],
+  fallback:["ببورە، وا دیارە باش لە پرسیارەکەت تێنەگەیشتم. 🤔 دەتوانیت بە شێوەیەکی تر بیپرسیت؟ بۆ نموونە دەتوانیت ئەمانە بپرسیت:","ئەمەم لەو ڕێنماییانەدا نەدۆزییەوە کە دەیانزانم. باشترین یارمەتیم لە پرسیاری وەک ئەمانەدایە:"],
+  fallbackEnd:"ئەگەر پرسیارەکەت دەربارەی دۆخی تایبەتی خۆتە، نووسینگە ڕاستەوخۆ یارمەتیت دەدات.",
+  cellIntro:(p,r)=>`${r} بۆ ${p}:`,
+  rowIntro:r=>`${r} بۆ هەر جۆرێکی خوێندن:`,
+  progIntro:p=>`ئەمانە مەرجە سەرەکییەکانی ${p}ن:`,
+  topicIntro:t=>`ئەمە ئەوەیە کە دەربارەی «${t}» دۆزیمەوە:`,
+  src:"سەرچاوە",more:"دەتەوێت زیاتر بزانیت؟ بۆ نموونە:",
+  otherProgs:"مەبەستت کام جۆری خوێندنە: دبلۆمی باڵا، ماستەر یان دکتۆرا؟"
+ },
+ ar:{
+  greet:["مرحباً! 👋 أنا مساعد المديرية. يمكنني مساعدتك في القبول في الدراسات العليا، والألقاب العلمية، والترقية، والإجازة الدراسية وغيرها. ماذا تود أن تعرف؟","أهلاً وسهلاً! كيف يمكنني مساعدتك اليوم؟ يمكنك سؤالي عن التقديم على الماجستير أو الدكتوراه، أو الألقاب، أو الترقية، أو الإجازة الدراسية، أو ضوابط الطلبة."],
+  greetShort:["مرحباً! ","أهلاً! "],
+  how:["أنا بخير، شكراً لسؤالك! 😊 كيف يمكنني مساعدتك؟"],
+  thanks:["عفواً! هل هناك شيء آخر تود معرفته؟","يسعدني ذلك! هل لديك سؤال آخر؟"],
+  bye:["مع السلامة، وبالتوفيق! عد في أي وقت إذا كان لديك سؤال. 👋"],
+  who:["أنا مساعد المعلومات في مديرية الشؤون العلمية والدراسات العليا بجامعة السليمانية. أجيب عن الأسئلة استناداً إلى تعليمات وزارة التعليم العالي الملخصة في هذا الموقع، وأذكر لك التعليمات التي استندت إليها كل إجابة. أنا مساعد فقط ولا أصدر قرارات رسمية: في حالتك الشخصية القول الفصل للمكتب."],
+  help:["يمكنني مساعدتك في:\n- التقديم على الدبلوم العالي أو الماجستير أو الدكتوراه (المعدل، اللغة الإنجليزية، الامتحان، العمر، المقاعد، الأجور)\n- الألقاب العلمية والترقية\n- ما بعد الدكتوراه والتفرغ العلمي\n- الإجازة الدراسية للموظفين وطريقة احتساب النقاط\n- الإشراف ولجان المناقشة والمؤتمرات والمجلات\n- ضوابط الطلبة وامتحان القبول\n- الخريجون العائدون من الخارج\n\nاكتب سؤالك بكلماتك، بالكردية أو العربية أو الإنجليزية."],
+  office:["تقع المديرية في رئاسة جامعة السليمانية، والدوام من الأحد إلى الخميس. لم تُنشر بعد ساعات الدوام ورقم الهاتف في هذا الموقع، لذا يُفضل مراجعة المكتب شخصياً بشأن حالتك. هل هناك ما أوضحه لك قبل ذلك؟"],
+  yes:["رائع! ماذا تود أن تعرف؟","تفضل، اطرح سؤالك."],
+  no:["حسناً! إذا خطر لك أي سؤال لاحقاً، فأنا هنا. 😊"],
+  fallback:["عذراً، لست متأكداً أنني فهمت سؤالك. 🤔 هل يمكنك صياغته بطريقة أخرى؟ مثلاً يمكنك أن تسأل:","لم أجد ذلك في التعليمات التي أعرفها. أستطيع المساعدة أكثر في أسئلة مثل:"],
+  fallbackEnd:"إذا كان سؤالك يتعلق بحالتك الشخصية، فالمكتب يساعدك مباشرة.",
+  cellIntro:(p,r)=>`${r} في ${p}:`,
+  rowIntro:r=>`${r} لكل نوع دراسة:`,
+  progIntro:p=>`هذه أهم شروط ${p}:`,
+  topicIntro:t=>`هذا ما وجدته عن «${t}»:`,
+  src:"المصدر",more:"هل تود معرفة المزيد؟ مثلاً:",
+  otherProgs:"أي نوع دراسة تقصد: الدبلوم العالي أو الماجستير أو الدكتوراه؟"
+ }
+};
+/* follow-up suggestions per language */
+const FOLLOW = {
+ en:{row:["What English score do I need?","What average do I need?","How does the entrance exam work?","Is there an age limit?","How much does it cost?","How long does it take?","What must I publish before the defence?","How are applicants ranked?"],
+     gen:["What do I need to apply for a Master's?","How many students can an assistant professor supervise?","How are study-leave points calculated?","What do I need for promotion to professor?","What happens when I return from studying abroad?"]},
+ ckb:{row:["چەند نمرەی ئینگلیزیم پێویستە؟","چەند تێکڕام پێویستە؟","تاقیکردنەوەی وەرگرتن چۆنە؟","سنووری تەمەن هەیە؟","کرێکەی چەندە؟","ماوەکەی چەندە؟","پێش گفتوگۆ چی بڵاو بکەمەوە؟","خاڵبەندیی پێشبڕکێ چۆنە؟"],
+      gen:["بۆ ماستەر چیم پێویستە؟","پرۆفیسۆری یاریدەدەر سەرپەرشتیی چەند قوتابی دەکات؟","خاڵی مۆڵەتی خوێندن چۆن هەژمار دەکرێت؟","بۆ بەرزبوونەوە بۆ پرۆفیسۆر چیم پێویستە؟","کاتێک لە خوێندنی دەرەوە دەگەڕێمەوە چی دەبێت؟"]},
+ ar:{row:["ما درجة اللغة الإنجليزية المطلوبة؟","ما المعدل المطلوب؟","كيف يكون امتحان القبول؟","هل هناك حد للعمر؟","كم تبلغ الأجور؟","كم مدة الدراسة؟","ماذا يجب أن أنشر قبل المناقشة؟","كيف تتم المفاضلة؟"],
+     gen:["ما المطلوب للتقديم على الماجستير؟","كم طالباً يشرف عليه الأستاذ المساعد؟","كيف تحسب نقاط الإجازة الدراسية؟","ما المطلوب للترقية إلى أستاذ؟","ماذا يحدث عند عودتي من الدراسة في الخارج؟"]}
+};
+const PROG_NAMES = {en:{hd1:"1-year higher diploma",hd2:"2-year clinical diploma",ma:"Master's",phd:"PhD"},ckb:{hd1:"دبلۆمی باڵای یەک ساڵە",hd2:"دبلۆمی باڵای کلینیکی",ma:"ماستەر",phd:"دکتۆرا"},ar:{hd1:"الدبلوم العالي",hd2:"الدبلوم العالي السريري",ma:"الماجستير",phd:"الدكتوراه"}};
+
+const ctx = {prog:null, row:-1, topic:null};
+const ROWNAME = {en:["who can apply","minimum average","English requirement","entrance exam","age limit","seats and fees","duration and extensions","publication requirement before the defence","ranking"],ckb:["کێ دەتوانێت پێشکەش بکات","کەمترین تێکڕا","مەرجی زمانی ئینگلیزی","تاقیکردنەوەی وەرگرتن","سنووری تەمەن","کورسی و کرێ","ماوە و درێژکردنەوە","مەرجی بڵاوکردنەوە پێش گفتوگۆ","خاڵبەندیی پێشبڕکێ"],ar:["من يحق له التقديم","الحد الأدنى للمعدل","شرط اللغة الإنجليزية","امتحان القبول","حد العمر","المقاعد والأجور","المدة والتمديد","شرط النشر قبل المناقشة","المفاضلة"]};
+let replyLang = "ckb";
+function kwHits(q, list){ let n = 0; (list || []).forEach(k => { const nk = norm(k); if (nk.length >= 2 && q.includes(nk)) n += nk.length > 6 ? 2 : 1; }); return n; }
+function isOnly(q, list){
+  const rest = list.map(norm).sort((a,b) => b.length - a.length).reduce((s, k) => s.split(k).join(" "), " " + q + " ");
+  return rest.replace(/\s+/g, "").length <= 3;
+}
+const INSTR = {en:"Instruction ",ckb:"ڕێنمایی ",ar:"التعليمات "};
+function srcText(L, ids){ return SAY[L].src + ": " + [...new Set(ids.map(p => { const n = noLx(docBy(p), L); return /^[0-9]/.test(n) ? INSTR[L] + n : n; }))].join(L === "en" ? ", " : "، "); }
+function noLx(d, L){ const save = lang; lang = L; const r = noL(d); lang = save; return r; }
+
+function smallTalk(q, L){
+  const S = SAY[L];
+  for (const k of ["bye","thanks","how","who","help","office"]) if (has(q, SMALL[k]) && (k === "office" || q.split(" ").length <= 8)) {
+    if (k === "office" && !isOnly(q, SMALL.office.concat(SMALL.greet, ["where","what","when","is","the","your","are","کوێ","چییە","کەی","ما","هو","هی","متی"])) && q.split(" ").length > 6) continue;
+    return {text: pick(S[k]), chips: k === "help" || k === "who" ? FOLLOW[L].gen.slice(0,4) : null};
+  }
+  if (isOnly(q, SMALL.yes)) return {text: pick(S.yes)};
+  if (isOnly(q, SMALL.no)) return {text: pick(S.no)};
+  return null;
+}
+
+function bestTopic(q){
+  let best = null, sc = 0;
+  TOPICS.forEach(t => { const s = kwHits(q, TKW[t.id]) * 4 + Math.min(3, LANGS.reduce((a,l) => a + kwHits(q, norm(t[l].t).split(" ").filter(w => w.length > 5)), 0)); if (s > sc) { sc = s; best = t; } });
+  const r = kwHits(q, TKW.ret) * 4; if (r > sc) { sc = r; best = "ret"; }
+  const n = kwHits(q, TKW.notes) * 4; if (n > sc) { sc = n; best = "notes"; }
+  return {best, sc};
+}
+
+function localReply(raw){
+  const L = detectLang(raw), S = SAY[L]; replyLang = L;
+  let q = norm(raw);
+  // greeting at the start: answer it, then handle the rest of the message
+  let prefix = "";
+  const g = SMALL.greet.map(norm).sort((a,b) => b.length - a.length).find(k => q === k || q.startsWith(k + " "));
+  if (g) {
+    const rest = q.slice(g.length).trim();
+    if (!rest || isOnly(rest, SMALL.greet.concat(SMALL.how, ["there","everyone","all","bot","dear","گیان","ئازیز","عزیزی"]))) {
+      return {text: has(rest, SMALL.how) ? S.how[0] : pick(S.greet), chips: FOLLOW[L].gen.slice(0,4)};
+    }
+    prefix = pick(S.greetShort); q = rest;
+  }
+  const st = smallTalk(q, L); if (st) { st.text = prefix + st.text; return st; }
+
+  // admission: programme + requirement
+  let prog = null; for (const p of ["hd2","hd1","ma","phd"]) if (kwHits(q, PKW[p])) { prog = p; break; }
+  let row = -1, rsc = 0; RKW.forEach((r, i) => { const s = kwHits(q, r); if (s > rsc) { rsc = s; row = i; } });
+  const tp = bestTopic(q);
+  let progScore = prog ? 4 : 0, rowScore = rsc * 4;
+  const followUp = !prog && row < 0 && ctx.prog && /^(and |what about|how about|و |وە |ئەی |ماذا عن|طیب)/.test(q);
+  if (followUp) { const p2 = Object.keys(PKW).find(p => kwHits(q, PKW[p])); if (p2) prog = p2; }
+
+  const shortFollow = prog && row < 0 && ctx.row >= 0 && isOnly(q, [].concat(...Object.values(PKW), ["and","for","what about","how about","the","a","in","و","وە","ئەی","بۆ","چی","ماذا عن","عن","في","طیب","ال","ل"]));
+  if (shortFollow) { row = ctx.row; rsc = 1; }
+  let out = null;
+  if ((prog || row >= 0) && progScore + rowScore + (row >= 0 && ctx.prog ? 2 : 0) >= tp.sc) {
+    const p = prog || (row >= 0 ? ctx.prog : null);
+    if (p && row >= 0) {
+      const R = ROWS[row];
+      out = {text: S.cellIntro(PROG_NAMES[L][p], ROWNAME[L][row]) + "\n" + R.v[p][L], src:["14j9Clhq"], chips: FOLLOW[L].row.filter((_, i) => i !== row).slice(0,3)};
+    } else if (row >= 0) {
+      const R = ROWS[row];
+      out = {text: S.rowIntro(ROWNAME[L][row]) + "\n" + PROGS.map(x => "- " + x[L] + ": " + R.v[x.id][L]).join("\n"), src:["14j9Clhq"], chips: FOLLOW[L].row.filter((_, i) => i !== row).slice(0,3)};
+    } else {
+      out = {text: S.progIntro(PROG_NAMES[L][p]) + "\n" + [1,2,3,4,6,7].map(i => "- " + ROWS[i][L] + ": " + ROWS[i].v[p][L]).join("\n"), src:["14j9Clhq","1jDzcBPZ"], chips: FOLLOW[L].row.slice(5,8)};
+    }
+    ctx.prog = p || ctx.prog; ctx.row = row;
+  } else if (tp.best && tp.sc >= 4) {
+    if (tp.best === "ret") {
+      const R = RETURN[L];
+      out = {text: S.topicIntro(R.t) + "\n" + R.s + "\n" + R.before.concat(R.after).map((s, i) => "- " + s[0] + ": " + s[1]).join("\n") + "\n\n" + R.q + "\n" + R.yes + ": " + R.yesText + "\n\n" + R.note, chips: FOLLOW[L].gen.slice(0,3)};
+    } else if (tp.best === "notes") {
+      out = {text: S.topicIntro(EXTRA.notes[L]) + "\n" + ADMNOTES[L].slice(0,6).map(x => "- " + x).join("\n"), src: ADMNOTES.src, chips: FOLLOW[L].row.slice(0,3)};
+    } else {
+      const c = tp.best[L];
+      out = {text: S.topicIntro(c.t) + "\n" + c.s + "\n" + c.p.map(x => "- " + x).join("\n") + (c.table ? "\n\n" + c.table.head.join(" | ") + "\n" + c.table.rows.map(r => r.join(" | ")).join("\n") : ""), src: tp.best.src, chips: FOLLOW[L].gen.filter(x => !norm(c.t).includes(norm(x).slice(0,10))).slice(0,3)};
+      ctx.topic = tp.best.id;
+    }
+  }
+  if (!out) {
+    const ex = FOLLOW[L].gen.slice(0,3);
+    return {text: prefix + pick(S.fallback) + "\n" + ex.map(x => "- " + x).join("\n") + "\n\n" + S.fallbackEnd, chips: ex};
+  }
+  out.text = prefix + out.text + (out.src ? "\n\n" + srcText(L, out.src) : "");
+  return out;
+}
+
+function showChips(list){
+  const box = $("chips"); box.textContent = "";
+  (list && list.length ? list : (FOLLOW[replyLang] || FOLLOW[lang]).gen.slice(0,4)).forEach(q => { const c = el("button","chip",q); c.type = "button"; c.onclick = () => ask(q); box.append(c); });
 }
 
 async function ask(q){
   q = (q || "").trim(); if (!q || busy) return;
   $("q").value = "";
   addMsg("user", q);
-  if (!aiReady) { chatLog.push({role:"user",content:q}); const a = localAnswer(q); chatLog.push({role:"assistant",content:a}); addMsg("bot", a); return; }
+  if (!aiReady) {
+    chatLog.push({role:"user",content:q});
+    const r = localReply(q), typing = addMsg("bot thinking", "…");
+    setBusy(true); $("stop").hidden = true;
+    await new Promise(res => setTimeout(res, 350 + Math.min(900, r.text.length * 2)));
+    typing.className = "msg bot"; typing.textContent = r.text; $("log").scrollTop = $("log").scrollHeight;
+    chatLog.push({role:"assistant",content:r.text}); showChips(r.chips); setBusy(false); return;
+  }
   chatLog.push({role:"user", content:q});
   const turns = chatLog.slice(-10);
   while (turns.length && turns[0].role !== "user") turns.shift();
@@ -899,7 +1081,7 @@ async function ask(q){
     const L = T[lang], code = e && e.code;
     if (["not_granted","sampling_disabled","not_declared","capability_disabled","capability_removed"].includes(code)) {
       aiReady = false; $("bot-status").textContent = L.botStatusOff;
-      const a = localAnswer(q); bubble.className = "msg bot"; bubble.textContent = a; chatLog.push({role:"assistant",content:a});
+      const a = localReply(q).text; bubble.className = "msg bot"; bubble.textContent = a; chatLog.push({role:"assistant",content:a});
     } else if (code === "cancelled") {
       bubble.className = "msg bot"; bubble.textContent = e.text || "…";
       if (e.text) chatLog.push({role:"assistant",content:e.text}); else chatLog.pop();
