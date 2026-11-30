@@ -223,14 +223,8 @@ footer{border-top:1px solid var(--line);padding-block:18px 28px;color:var(--mute
       </div>
     </div>
     <div class="hero">
-      <span class="test-note" data-t="heroNote"></span>
       <h1 data-t="heroTitle"></h1>
       <p data-t="heroText"></p>
-      <div class="stats">
-        <div><b class="num" id="st-docs"></b><span data-t="statDocs"></span></div>
-        <div><b class="num" id="st-cur"></b><span data-t="statCurrent"></span></div>
-        <div><b class="num ltr">12/2024</b><span data-t="statMain"></span></div>
-      </div>
     </div>
   </div>
 </div>
@@ -322,7 +316,7 @@ window.SITE = window.SITE || {};
 SITE.T = {
 en:{dir:"ltr",uni:"University of Sulaimani",name:"Directorate of Scientific Affairs & Postgraduate",
  nav:{ask:"Ask",adm:"Admission",cert:"Certification & Titles",plan:"Planning & Higher Ed.",rules:"Student rules",docs:"Documents",contact:"Contact"},
- heroTitle:"The Ministry's instructions, explained in plain words",
+ heroTitle:"All postgraduate instructions in one place",
  heroText:"Admission rules, academic titles, promotion, study leave, supervision and more, summarised from the Ministry of Higher Education instructions the directorate works with. Each answer names the instruction it comes from.",
  heroNote:"Draft for internal review · summaries, not official text",
  statDocs:"documents read",statCurrent:"in force",statMain:"main instruction",
@@ -357,7 +351,7 @@ en:{dir:"ltr",uni:"University of Sulaimani",name:"Directorate of Scientific Affa
  fab:"Ask a question",more:"Read more",less:"Show less",docCount:"files"},
 ckb:{dir:"rtl",uni:"زانکۆی سلێمانی",name:"بەڕێوەبەرایەتیی کاروباری زانستی و خوێندنی باڵا",
  nav:{ask:"پرسیار",adm:"وەرگرتن",cert:"بڕوانامە و نازناو",plan:"پلاندانان و خوێندنی باڵا",rules:"ڕێساکانی قوتابیان",docs:"بەڵگەنامەکان",contact:"پەیوەندی"},
- heroTitle:"ڕێنماییەکانی وەزارەت، بە زمانێکی ساکار",
+ heroTitle:"هەموو ڕێنماییەکانی خوێندنی باڵا لە یەک شوێندا",
  heroText:"مەرجەکانی وەرگرتن، نازناوی زانستی، بەرزکردنەوەی پلە، مۆڵەتی خوێندن، سەرپەرشتیکردن و زیاتر، بە پوختی لەو ڕێنماییانەی وەزارەتی خوێندنی باڵاوە وەرگیراون کە بەڕێوەبەرایەتی کاریان پێدەکات. لە هەر بەشێکدا ناوی ئەو ڕێنماییە هاتووە کە زانیارییەکەی لێوە وەرگیراوە.",
  heroNote:"ڕەشنووس بۆ پێداچوونەوەی ناوخۆیی · پوختەیە، دەقی فەرمی نییە",
  statDocs:"بەڵگەنامەی خوێندراوە",statCurrent:"کاری پێدەکرێت",statMain:"ڕێنمایی سەرەکی",
@@ -392,7 +386,7 @@ ckb:{dir:"rtl",uni:"زانکۆی سلێمانی",name:"بەڕێوەبەرایە�
  fab:"پرسیارێک بکە",more:"زیاتر",less:"کەمتر",docCount:"فایل"},
 ar:{dir:"rtl",uni:"جامعة السليمانية",name:"مديرية الشؤون العلمية والدراسات العليا",
  nav:{ask:"اسأل",adm:"القبول",cert:"الشهادات والألقاب",plan:"التخطيط والتعليم العالي",rules:"ضوابط الطلبة",docs:"الوثائق",contact:"التواصل"},
- heroTitle:"تعليمات الوزارة بلغة واضحة",
+ heroTitle:"جميع تعليمات الدراسات العليا في مكان واحد",
  heroText:"شروط القبول، الألقاب العلمية، الترقية، الإجازة الدراسية، الإشراف وغيرها، ملخصة من تعليمات وزارة التعليم العالي التي تعمل بها المديرية. كل إجابة تذكر التعليمات التي استندت إليها.",
  heroNote:"مسودة للمراجعة الداخلية · ملخصات وليست نصاً رسمياً",
  statDocs:"وثيقة تمت قراءتها",statCurrent:"نافذة",statMain:"التعليمات الرئيسة",
@@ -1110,8 +1104,6 @@ const SELF_URL = location.href.split("#")[0];
 $("qr-url").value = SELF_URL;
 $("qr-url").addEventListener("input", drawQR);
 
-$("st-docs").textContent = DOCS.length;
-$("st-cur").textContent = DOCS.filter(d => d.st === "current").length;
 applyLang();
 drawQR();
 (async () => {
