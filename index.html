@@ -902,8 +902,8 @@ const norm = s => (s || "").toLowerCase()
   .replace(/[ًٌٍَُِّْـ]/g, "").replace(/ي/g, "ی").replace(/ك/g, "ک").replace(/ى/g, "ی")
   .replace(/[أإآ]/g, "ا").replace(/ة/g, "ه")
   .replace(/[٠-٩]/g, d => "0123456789"["٠١٢٣٤٥٦٧٨٩".indexOf(d)])
-  .replace(/[\s،,.?؟!:;()\-–"'«»]+/g, " ").trim();
-const detectLang = s => /[ڕێۆڵەڤپچژگ]/.test(s) ? "ckb" : /[؀-ۿ]/.test(s) ? "ar" : (/[a-z]/i.test(s) ? "en" : lang);
+  .replace(/(\d)\.(\d)/g, "$1\u2024$2").replace(/[\s،,.?؟!:;()\-–"'«»]+/g, " ").replace(/\u2024/g, ".").trim();
+const detectLang = s => /[ڕێۆڵەڤپچژگ]/.test(s) ? "ckb" : /[\u0600-\u06FF]/.test(s) ? (/[ةثذضظأإؤكيى]|(^|\s)ال|[\u064B-\u0652]|(^|\s)(ما|ماذا|هل|كيف|هو|هي|عن|في|على)(\s|$)/.test(s) ? "ar" : (replyLang === "ckb" || lang === "ckb" ? "ckb" : "ar")) : (/[a-z]/i.test(s) ? "en" : lang);
 const has = (q, list) => list.some(k => q.includes(norm(k)));
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
@@ -921,7 +921,7 @@ const RKW = [
   ["exam","entrance","competition","mcq","تاقیکردنەوە","امتحان","اختبار"],
   ["age","how old","تەمەن","عمر","العمر"],
   ["seat","parallel","free","fee","cost","pay","کورسی","پارالێل","بێبەرامبەر","کرێ","پارە","مقعد","مقاعد","موازی","مجانی","اجور","رسوم"],
-  ["duration","how long","years","extension","extend","ماوە","چەند ساڵ","درێژکردنەوە","مده","تمدید","کم سنه"],
+  ["duration","how long","extension","extend","ماوەی خوێندن","چەند ساڵ","درێژکردنەوە","مده","تمدید","کم سنه"],
   ["publish","publication","paper","journal","defence","defense","بڵاوکردنەوە","گفتوگۆ","نشر","بحث","مناقشه"],
   ["ranking","rank","points","calculate","خاڵ","ڕیزبەندی","مفاضله","نقاط"]
 ];
@@ -929,7 +929,7 @@ const TKW = {
   "t-al":["assistant lecturer","مامۆستای یاریدەدەر","مدرس مساعد"],
   "t-lec":["lecturer title","lecturer","نازناوی مامۆستا","لقب مدرس"],
   "t-low":["below 60","less than 60","under 60","خوار ٦٠","کەمتر لە ٦٠","دون 60","اقل من 60"],
-  "t-promo":["promotion","promote","become a professor","to professor","بەرزکردنەوەی پلە","بەرزبوونەوە","ببم بە پرۆفیسۆر","ترقیه","الترقیه"],
+  "t-promo":["promotion","promote","become a professor","to professor","become an assistant professor","assistant professor","پرۆفیسۆری یاریدەدەر","استاذ مساعد","بەرزکردنەوەی پلە","بەرزبوونەوە","ببم بە پرۆفیسۆر","ترقیه","الترقیه"],
   "t-promoproc":["promotion file","evaluator","grievance","complain","سکاڵا","هەڵسەنگێنەر","تظلم","مقیم"],
   "t-postdoc":["postdoc","post-doc","post doc","پۆست","پاش دکتۆرا","ما بعد الدکتوراه"],
   "t-sabb":["sabbatical","ساباتیک","خۆتەرخانکردن","تفرغ"],
@@ -1060,17 +1060,226 @@ function smallTalk(q, L){
 }
 
 function bestTopic(q){
-  let best = null, sc = 0;
-  TOPICS.forEach(t => { const s = kwHits(q, TKW[t.id]) * 4 + Math.min(3, LANGS.reduce((a,l) => a + kwHits(q, norm(t[l].t).split(" ").filter(w => w.length > 5)), 0)); if (s > sc) { sc = s; best = t; } });
-  const r = kwHits(q, TKW.ret) * 4; if (r > sc) { sc = r; best = "ret"; }
-  const n = kwHits(q, TKW.notes) * 4; if (n > sc) { sc = n; best = "notes"; }
-  return {best, sc};
+  const C = TOPICS.map(t => ({best:t, sc: kwHits(q, TKW[t.id]) * 4 + Math.min(3, LANGS.reduce((a,l) => a + kwHits(q, norm(t[l].t).split(" ").filter(w => w.length > 5)), 0))}));
+  C.push({best:"ret", sc: kwHits(q, TKW.ret) * 4}, {best:"notes", sc: kwHits(q, TKW.notes) * 4});
+  C.sort((a, b) => b.sc - a.sc);
+  if (!C[0].sc) return {best:null, sc:0};
+  const close = C.filter(c => c.sc >= C[0].sc - 3);
+  if (close.length > 1) {
+    const hits = retrieve(q), top = id => { const h = hits.find(x => x.p.id === id); return h ? h.s : 0; };
+    close.sort((a, b) => (b.sc + top(typeof b.best === "string" ? b.best : b.best.id) * 2) - (a.sc + top(typeof a.best === "string" ? a.best : a.best.id) * 2));
+  }
+  return close[0];
 }
 
-function localReply(raw){
+/* ---------- assistant brain: retrieval, reasoning, clarifying questions ---------- */
+const tr = (L, en, ckb, ar) => L === "ckb" ? ckb : L === "ar" ? ar : en;
+
+/* extra small talk */
+const SMALL2 = {
+  creator:["who made you","who created you","who built you","who developed you","کێ دروستی کردوویت","کێ دروستت کردووە","من صنعک","من برمجک","من صممک"],
+  praise:["good job","well done","great bot","you're great","you are great","smart","awesome","nice bot","excellent","ئافەرین","زۆر زیرەکی","زۆر باشی","بژی","احسنت","ممتاز","رائع","شاطر"],
+  complain:["useless","stupid","bad bot","not helpful","you're wrong","wrong answer","doesn't help","تێناگەیت","هەڵەیە","خراپە","بێسوودە","سودی نییە","غبی","خطا","سیء","لا تفهم","لم تساعد"],
+  confused:["i don't understand","i dont understand","what do you mean","not clear","explain","تێنەگەیشتم","مەبەستت چییە","ڕوونی بکەرەوە","لم افهم","ماذا تقصد","وضح","اشرح"],
+  more:["tell me more","more details","more info","more","details","full details","زیاتر","وردەکاری","زیاتر بڵێ","المزید","تفاصیل","اکثر"]
+};
+const SAY2 = {
+  creator:{en:"I was built for the Directorate of Scientific Affairs & Postgraduate at the University of Sulaimani, to help students and staff find answers in the Ministry instructions quickly.",ckb:"من بۆ بەڕێوەبەرایەتیی کاروباری زانستی و خوێندنی باڵای زانکۆی سلێمانی دروستکراوم، بۆ ئەوەی یارمەتی قوتابیان و ستاف بدەم کە بە خێرایی وەڵام لە ڕێنماییەکانی وەزارەتدا بدۆزنەوە.",ar:"صُممتُ لمديرية الشؤون العلمية والدراسات العليا في جامعة السليمانية، لمساعدة الطلبة والمنتسبين على إيجاد الإجابات في تعليمات الوزارة بسرعة."},
+  praise:{en:"Thank you, that's kind of you! 😊 What else can I help you with?",ckb:"زۆر سوپاس، ئەمە لوتفی تۆیە! 😊 لە چی تر یارمەتیت بدەم؟",ar:"شكراً لك، هذا لطف منك! 😊 بماذا يمكنني مساعدتك أيضاً؟"},
+  complain:{en:"I'm sorry I didn't get that right. Could you tell me a bit more about what you're looking for? You can also ask the question differently, for example by naming the programme (Master's, PhD) or the topic (English, average, age, fees). For your personal case, the office can help directly.",ckb:"ببورە کە وەڵامەکەم ڕاست نەبوو. دەتوانیت کەمێک زیاتر بڵێیت بەدوای چیدا دەگەڕێیت؟ دەتوانیت پرسیارەکە بە شێوەیەکی تر بکەیت، بۆ نموونە ناوی جۆری خوێندن (ماستەر، دکتۆرا) یان بابەتەکە (ئینگلیزی، تێکڕا، تەمەن، کرێ) بهێنە. بۆ دۆخی تایبەتی خۆت، نووسینگە ڕاستەوخۆ یارمەتیت دەدات.",ar:"آسف لأن إجابتي لم تكن صحيحة. هل يمكنك أن توضح أكثر ما تبحث عنه؟ يمكنك أيضاً إعادة صياغة السؤال، مثلاً بذكر نوع الدراسة (ماجستير، دكتوراه) أو الموضوع (اللغة، المعدل، العمر، الأجور). وفي حالتك الشخصية يساعدك المكتب مباشرة."},
+  confused:{en:"Sorry if that wasn't clear! Tell me which part you'd like explained, or ask about one thing at a time, for example: \"What English score do I need for a Master's?\"",ckb:"ببورە ئەگەر ڕوون نەبوو! پێم بڵێ کام بەشی ڕوون بکەمەوە، یان هەر جارە پرسیار لە یەک شت بکە، بۆ نموونە: «بۆ ماستەر چەند نمرەی ئینگلیزیم پێویستە؟»",ar:"عذراً إن لم يكن ذلك واضحاً! أخبرني أي جزء تريد توضيحه، أو اسأل عن شيء واحد في كل مرة، مثلاً: «ما درجة اللغة الإنجليزية المطلوبة للماجستير؟»"}
+};
+function smallTalk2(q, L){
+  for (const k of ["creator","complain","confused","praise"]) if (has(q, SMALL2[k]) && q.split(" ").length <= 10) return {text: SAY2[k][L]};
+  return null;
+}
+
+/* ---------- retrieval index over every bullet on the site ---------- */
+const STOPW = new Set(("a an the is are am was were be to of in on for and or with about what which who whom how when where why do does did can could should would will i me my we you your it this that there have has had get need want know tell please any some much many " +
+  "من له ئەو ئەم ئەمە ئەوە بۆ لە بە و یان کە چی چۆن کەی کوێ چەند ئایا دەتوانم دەمەوێت دەبێت هەیە نییە پێویستە بکەم بزانم پێم بڵێ تکایە من تۆ ئێمە ی ە " +
+  "ما ماذا کیف متی این هل من فی علی الی عن او و ان هو هی هذا هذه ذلک کم ارید اعرف یجب لدی عندی انا انت نحن").split(" "));
+function stem(w){
+  if (/^[a-z0-9.]+$/.test(w)) return w.replace(/(ing|ed|es|s)$/,"").replace(/'s$/,"") || w;
+  for (const p of ["وال","بال","فال","کال","لل","ال"]) if (w.startsWith(p) && w.length - p.length >= 3) { w = w.slice(p.length); break; }
+  for (const s of ["ەکانی","ەکان","یەکان","ەکەی","ەکە","یەکە","یەکی","یەک","ییە","یە","ات","ین","ون"]) if (w.endsWith(s) && w.length - s.length >= 3) { w = w.slice(0, -s.length); break; }
+  return w;
+}
+const toks = s => norm(s).split(" ").filter(w => w.length > 1 && !STOPW.has(w)).map(stem).filter(w => w.length > 1);
+let IDX = null;
+function buildIdx(){
+  const P = [], add = (id, i, text) => P.push({id, i, set:new Set(toks(text))});
+  TOPICS.forEach(t => LANGS.forEach(l => {
+    const c = t[l]; add(t.id, -1, c.t + " " + c.s);
+    c.p.forEach((x, i) => add(t.id, i, c.t + " " + x));
+    if (c.table) add(t.id, -2, c.t + " " + c.table.head.join(" ") + " " + c.table.rows.flat().join(" "));
+  }));
+  LANGS.forEach(l => {
+    const R = RETURN[l]; add("ret", -1, R.t + " " + R.s + " " + R.q + " " + R.before.concat(R.after).flat().join(" "));
+    ADMNOTES[l].forEach((x, i) => add("notes", i, x));
+  });
+  const df = new Map(); P.forEach(p => p.set.forEach(w => df.set(w, (df.get(w) || 0) + 1)));
+  IDX = {P, df, N:P.length};
+}
+function lev1(a, b){ if (Math.abs(a.length - b.length) > 1) return false; let i = 0, j = 0, e = 0; while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++e > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } } return e + (a.length - i) + (b.length - j) <= 1; }
+function tokMatch(q, set){
+  if (set.has(q)) return 1;
+  let best = 0;
+  for (const w of set) {
+    if (q.length >= 4 && w.length >= 4 && (w.startsWith(q) || q.startsWith(w))) best = Math.max(best, .75);
+    else if (q.length >= 5 && lev1(q, w)) best = Math.max(best, .6);
+    if (best >= .75) break;
+  }
+  return best;
+}
+function retrieve(q){
+  if (!IDX) buildIdx();
+  const qt = [...new Set(toks(q))]; if (!qt.length) return [];
+  const idf = w => { let d = IDX.df.get(w); if (!d) { d = 0; for (const [k, v] of IDX.df) if (k.length >= 4 && (k.startsWith(w) || w.startsWith(k))) d = Math.max(d, v); } return Math.log(1 + IDX.N / (1 + (d || 1))); };
+  const W = qt.map(idf);
+  return IDX.P.map(p => ({p, s: qt.reduce((a, w, k) => a + W[k] * tokMatch(w, p.set), 0)})).filter(x => x.s > 0).sort((a, b) => b.s - a.s);
+}
+/* pick the most relevant bullets of a topic for this question */
+function focused(id, hits){
+  const mine = hits.filter(h => h.p.id === id);
+  const best = mine.length ? mine[0].s : 0, byI = new Map();
+  mine.forEach(h => { if (!byI.has(h.p.i) || byI.get(h.p.i) < h.s) byI.set(h.p.i, h.s); });
+  const bullets = [...byI.entries()].filter(([i, s]) => i >= 0 && s >= best * .6).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([i]) => i).sort((a, b) => a - b);
+  const table = byI.has(-2) && byI.get(-2) >= best * .6;
+  return {bullets, table, titleOnly: !bullets.length};
+}
+
+/* ---------- reasoning on the visitor's own numbers ---------- */
+const SCI = ["engineering","engineer","medicine","medical","science","sciences","physics","chemistry","biology","computer","pharmacy","dentistry","ئەندازیاری","پزیشکی","زانستە پەتی","زانستی","فیزیا","کیمیا","بایۆلۆجی","کۆمپیوتەر","دەرمانسازی","هندسه","طب","علوم","فیزیاء","کیمیاء","حاسوب","صیدله"];
+const HUM = ["humanities","law","literature","history","arts","education","languages","economics","islamic","مرۆڤایەتی","یاسا","ئەدەب","مێژوو","پەروەردە","ئابووری","ئیسلامی","انسانیه","قانون","اداب","تاریخ","تربیه","اقتصاد","اسلامیه"];
+const TH = {ielts:[5,6], ibt:[59,73], pbt:[414,497], pte:[52,67]};
+const TESTNAME = {ielts:"IELTS", ibt:"TOEFL iBT", pbt:"TOEFL PBT", pte:"PTE"};
+function nums(q){ return (q.match(/\d+(\.\d+)?/g) || []).map(Number); }
+function progOf(q){ for (const p of ["hd2","hd1","ma","phd"]) if (kwHits(q, PKW[p])) return p; return null; }
+function askProg(L, action, progs){
+  const S = SAY[L];
+  return {text: S.otherProgs, chips:(progs || ["hd1","ma","phd"]).map(p => ({label:PROG_NAMES[L][p], action:Object.assign({}, action, {p})})), src:null};
+}
+function engVerdict(L, test, n, p, field){
+  const nm = TESTNAME[test], th = TH[test];
+  if (p === "hd1") return tr(L, `Good news: no English certificate is needed to apply for the 1-year higher diploma. English is taught as a module during the year.`, `هەواڵی خۆش: بۆ پێشکەشکردن بە دبلۆمی باڵای یەک ساڵە هیچ بڕوانامەیەکی ئینگلیزی پێویست نییە. ئینگلیزی وەک بابەتێک لە ماوەی ساڵەکەدا دەخوێندرێت.`, `خبر سار: لا تحتاج إلى شهادة لغة إنجليزية للتقديم على الدبلوم العالي لسنة واحدة، إذ تُدرّس الإنجليزية مادةً خلال السنة.`);
+  const line = (need, label) => n >= need
+    ? tr(L, `✅ ${label}: your ${nm} ${n} meets the minimum of ${need}.`, `✅ ${label}: نمرەی ${nm}ـی تۆ (${n}) کەمترین ئاستی داواکراو (${need}) پڕ دەکاتەوە.`, `✅ ${label}: درجتك في ${nm} (${n}) تستوفي الحد الأدنى (${need}).`)
+    : tr(L, `❌ ${label}: you need at least ${need} in ${nm}; your score is ${n}.`, `❌ ${label}: پێویستە لانیکەم ${need} لە ${nm} بهێنیت؛ نمرەکەی تۆ ${n}ـە.`, `❌ ${label}: تحتاج إلى ${need} على الأقل في ${nm}؛ ودرجتك ${n}.`);
+  const out = [];
+  if (p === "ma" || p === "hd2") out.push(line(th[0], PROG_NAMES[L][p]));
+  else {
+    if (field !== "sci") out.push(line(th[0], tr(L, "PhD in humanities", "دکتۆرای زانستە مرۆڤایەتییەکان", "دكتوراه العلوم الإنسانية")));
+    if (field !== "hum") out.push(line(th[1], tr(L, "PhD in sciences, engineering or medicine", "دکتۆرای زانستە پەتی، ئەندازیاری و پزیشکییەکان", "دكتوراه العلوم الصرفة والهندسية والطبية")));
+  }
+  out.push(tr(L, "The test must be taken at a centre in the Kurdistan Region or in the USA, UK, Canada, New Zealand or Australia, and is valid for 3 years. You may also defend before meeting the English condition, but the degree is held until you meet it within a year.",
+    "تاقیکردنەوەکە دەبێت لە سەنتەرێک لە هەرێمی کوردستان یان لە ئەمریکا، بەریتانیا، کەنەدا، نیوزیلەندا یان ئوسترالیا کرابێت، و بۆ ٣ ساڵ کارایە. هەروەها دەتوانیت پێش تەواوکردنی مەرجی ئینگلیزی گفتوگۆ بکەیت، بەڵام بڕوانامەکەت تا ساڵێک ڕادەگیرێت تا مەرجەکە تەواو دەکەیت.",
+    "يجب أن يُؤدّى الاختبار في مركز داخل إقليم كوردستان أو في أمريكا أو بريطانيا أو كندا أو نيوزيلندا أو أستراليا، وهو نافذ لـ3 سنوات. ويجوز لك المناقشة قبل استيفاء شرط اللغة، لكن تُحجب الشهادة حتى تستوفيه خلال سنة."));
+  return {text: out.join("\n\n"), src:["14j9Clhq","1jDzcBPZ"]};
+}
+function avgVerdict(L, n, p){
+  const P = PROG_NAMES[L][p];
+  let t;
+  if (p === "hd1") t = n >= 50 ? tr(L, `✅ Yes. With a BA average of ${n}%, you meet the 50% minimum for the 1-year higher diploma.`, `✅ بەڵێ. بە تێکڕای ${n}٪ مەرجی ٥٠٪ی دبلۆمی باڵای یەک ساڵە پڕ دەکەیتەوە.`, `✅ نعم. بمعدل ${n}% تستوفي الحد الأدنى 50% للدبلوم العالي.`)
+                       : tr(L, `❌ The 1-year higher diploma needs a BA average of at least 50%; yours is ${n}%.`, `❌ دبلۆمی باڵای یەک ساڵە لانیکەم تێکڕای ٥٠٪ی پێویستە؛ تێکڕاکەی تۆ ${n}٪ـە.`, `❌ يتطلب الدبلوم العالي معدلاً لا يقل عن 50%؛ ومعدلك ${n}%.`);
+  else if (p === "ma" || p === "hd2") t = n >= 60 ? tr(L, `✅ Yes. A BA average of ${n}% meets the 60% minimum for the ${P}. Your average will also be standardised for ranking, so a higher average gives more points.`, `✅ بەڵێ. تێکڕای ${n}٪ مەرجی ٦٠٪ی ${P} پڕ دەکاتەوە. تێکڕاکەت بۆ خاڵبەندیی پێشبڕکێش ستاندارد دەکرێت، بۆیە تێکڕای بەرزتر خاڵی زیاتر دەدات.`, `✅ نعم. معدل ${n}% يستوفي الحد الأدنى 60% لدراسة ${P}. كما يُوحَّد معدلك لأغراض المفاضلة، فكلما ارتفع زادت نقاطك.`)
+    : n >= 50 ? tr(L, `Not directly. The ${P} needs a BA average of 60% (medical colleges are exempt). With ${n}%, you can first take the 1-year higher diploma (it needs 50%). After that, your score is calculated as 60% of the diploma average + 40% of your BA average.`, `ڕاستەوخۆ نا. ${P} تێکڕای ٦٠٪ی پێویستە (کۆلێژە پزیشکییەکان بەدەرن). بە تێکڕای ${n}٪ دەتوانیت سەرەتا دبلۆمی باڵای یەک ساڵە بخوێنیت (کە ٥٠٪ی پێویستە). دواتر نمرەکەت بەم شێوەیە هەژمار دەکرێت: ٦٠٪ی تێکڕای دبلۆم + ٤٠٪ی تێکڕای بەکالۆریۆس.`, `ليس مباشرة. يتطلب ${P} معدل 60% (تُستثنى الكليات الطبية). بمعدل ${n}% يمكنك أولاً دراسة الدبلوم العالي (يتطلب 50%)، وبعدها يُحتسب معدلك: 60% للدبلوم + 40% للبكالوريوس.`)
+    : tr(L, `Unfortunately not. The ${P} needs 60%, and even the 1-year diploma route needs at least 50%. With ${n}% you don't meet either condition.`, `بەداخەوە نا. ${P} تێکڕای ٦٠٪ی پێویستە، و تەنانەت ڕێگای دبلۆمی یەک ساڵەش لانیکەم ٥٠٪ی پێویستە. بە تێکڕای ${n}٪ هیچیان پڕ ناکەیتەوە.`, `للأسف لا. يتطلب ${P} معدل 60%، وحتى طريق الدبلوم يتطلب 50% على الأقل. بمعدل ${n}% لا تستوفي أياً منهما.`);
+  else t = tr(L, `For a PhD you need two averages: at least 70% in your Master's and at least 60% in your BA (the BA condition doesn't apply to medical graduates or permanent title holders).\n- As a Master's average, ${n}% ${n >= 70 ? "✅ meets" : "❌ does not meet"} the 70% minimum.\n- As a BA average, ${n}% ${n >= 60 ? "✅ meets" : "❌ does not meet"} the 60% minimum.`,
+              `بۆ دکتۆرا دوو تێکڕات پێویستە: لانیکەم ٧٠٪ لە ماستەر و لانیکەم ٦٠٪ لە بەکالۆریۆس (مەرجی بەکالۆریۆس بۆ دەرچووانی پزیشکی و خاوەن نازناوی هەمیشەیی نییە).\n- وەک تێکڕای ماستەر، ${n}٪ ${n >= 70 ? "✅ مەرجی ٧٠٪ پڕ دەکاتەوە" : "❌ مەرجی ٧٠٪ پڕ ناکاتەوە"}.\n- وەک تێکڕای بەکالۆریۆس، ${n}٪ ${n >= 60 ? "✅ مەرجی ٦٠٪ پڕ دەکاتەوە" : "❌ مەرجی ٦٠٪ پڕ ناکاتەوە"}.`,
+              `للدكتوراه تحتاج إلى معدلين: 70% على الأقل في الماجستير و60% على الأقل في البكالوريوس (لا يُطبق شرط البكالوريوس على خريجي الطب وحملة اللقب الدائم).\n- كمعدل ماجستير، ${n}% ${n >= 70 ? "✅ يستوفي" : "❌ لا يستوفي"} شرط 70%.\n- كمعدل بكالوريوس، ${n}% ${n >= 60 ? "✅ يستوفي" : "❌ لا يستوفي"} شرط 60%.`);
+  return {text:t, src:["14j9Clhq"]};
+}
+function ageVerdict(L, n, p){
+  const lim = {ma:45, hd2:45, phd:50}[p];
+  if (p === "hd1") return {text: tr(L, `There's no age limit for the 1-year higher diploma, so ${n} is fine.`, `بۆ دبلۆمی باڵای یەک ساڵە سنووری تەمەن نییە، بۆیە تەمەنی ${n} کێشە نییە.`, `لا يوجد حد للعمر في الدبلوم العالي، فعمر ${n} لا مشكلة فيه.`), src:["14j9Clhq"]};
+  const P = PROG_NAMES[L][p];
+  return {text: n <= lim
+    ? tr(L, `✅ At ${n}, you're within the age limit for the ${P} (${lim} for government employees). For non-employees there's no age limit at all.`, `✅ بە تەمەنی ${n} لە سنووری تەمەنی ${P}دایت (${lim} ساڵ بۆ فەرمانبەرانی حکومەت). بۆ ئەوانەی فەرمانبەر نین هیچ سنوورێکی تەمەن نییە.`, `✅ بعمر ${n} أنت ضمن حد العمر لدراسة ${P} (${lim} لموظفي الحكومة). ولا يوجد حد للعمر لغير الموظفين.`)
+    : tr(L, `If you are a government employee, the limit for a free seat in the ${P} is ${lim}, so at ${n} you would apply on a parallel (fee-paying) seat instead. If you are not a government employee, there's no age limit.`, `ئەگەر فەرمانبەری حکومەت بیت، سنووری تەمەن بۆ کورسیی بێبەرامبەری ${P} ${lim} ساڵە، بۆیە بە تەمەنی ${n} دەتوانیت لەسەر کورسیی پارالێل (بە کرێ) پێشکەش بکەیت. ئەگەر فەرمانبەر نیت، سنووری تەمەن نییە.`, `إذا كنت موظفاً حكومياً فحد العمر للمقعد المجاني في ${P} هو ${lim}، لذا بعمر ${n} تقدّم على مقعد موازٍ (بأجور). وإن لم تكن موظفاً فلا حد للعمر.`), src:["14j9Clhq"]};
+}
+function pointsCalc(L, a, mx, mn, ex){
+  if (!(mx > mn)) return null;
+  const z = (2*a - (mx + mn)) / (mx - mn), nav = 75 + 20*z, t2 = x => (Math.trunc(x*100)/100).toFixed(2);
+  const pts = Math.max(0, nav - 60) + (ex >= 20 ? ex - 20 : 0);
+  return {text: tr(L,
+    `I read your numbers as: BA average ${a}%, highest ${mx}%, lowest ${mn}%, exam ${ex}/40.\n- Standardised average: ${t2(nav)}\n- Points from the average: ${t2(Math.max(0, nav - 60))}\n- Points from the exam: ${ex >= 20 ? ex - 20 : 0}\n${ex >= 20 ? "Total ranking points: " + t2(pts) : "⚠️ An exam mark below 20 means you cannot compete."}`,
+    `ژمارەکانتم بەم شێوەیە خوێندەوە: تێکڕای بەکالۆریۆس ${a}٪، بەرزترین ${mx}٪، نزمترین ${mn}٪، تاقیکردنەوە ${ex}/٤٠.\n- تێکڕای ستاندارد: ${t2(nav)}\n- خاڵی تێکڕا: ${t2(Math.max(0, nav - 60))}\n- خاڵی تاقیکردنەوە: ${ex >= 20 ? ex - 20 : 0}\n${ex >= 20 ? "کۆی خاڵی پێشبڕکێ: " + t2(pts) : "⚠️ نمرەی تاقیکردنەوەی کەمتر لە ٢٠ مافی پێشبڕکێ نادات."}`,
+    `قرأت أرقامك هكذا: معدل البكالوريوس ${a}%، الأعلى ${mx}%، الأدنى ${mn}%، الامتحان ${ex}/40.\n- المعدل المعياري: ${t2(nav)}\n- نقاط المعدل: ${t2(Math.max(0, nav - 60))}\n- نقاط الامتحان: ${ex >= 20 ? ex - 20 : 0}\n${ex >= 20 ? "مجموع نقاط المفاضلة: " + t2(pts) : "⚠️ درجة امتحان دون 20 لا تسمح بالتنافس."}`), src:["14j9Clhq"]};
+}
+function reason(q, L){
+  const N = nums(q); if (!N.length) return null;
+  const p = progOf(q) || ctx.prog;
+  const isTest = has(q, ["ielts","toefl","pte","ایلتس","ئایلتس","آیلتس","تۆفڵ","توفل"]);
+  if (isTest) {
+    let test = has(q, ["pte"]) ? "pte" : has(q, ["toefl","تۆفڵ","توفل"]) ? (has(q, ["pbt"]) || N[0] > 300 ? "pbt" : "ibt") : "ielts";
+    const n = N.find(x => test === "ielts" ? x <= 9 : x > 9); if (n == null) return null;
+    const field = has(q, SCI) ? "sci" : has(q, HUM) ? "hum" : null;
+    if (!p) return askProg(L, {t:"eng", test, n, field}, ["ma","phd"]);
+    ctx.prog = p; ctx.row = 2; return engVerdict(L, test, n, p, field);
+  }
+  if (kwHits(q, RKW[8]) || has(q, ["calculate","هەژمار","احسب","حساب"])) {
+    if (N.length >= 4) return pointsCalc(L, N[0], N[1], N[2], N[3]);
+  }
+  if (kwHits(q, RKW[1]) || has(q, ["%","٪","گرەید","grade"])) {
+    const n = N.find(x => x >= 30 && x <= 100); if (n == null) return null;
+    if (!p) return askProg(L, {t:"avg", n});
+    ctx.prog = p; ctx.row = 1; return avgVerdict(L, n, p);
+  }
+  if (kwHits(q, RKW[4]) || has(q, ["years old","ساڵم","ساڵە","سنه","عمری"])) {
+    const n = N.find(x => x >= 18 && x <= 80); if (n == null) return null;
+    if (!p) return askProg(L, {t:"age", n}, ["ma","phd"]);
+    ctx.prog = p; ctx.row = 4; return ageVerdict(L, n, p);
+  }
+  return null;
+}
+
+/* ---------- answers built from actions (chip buttons) ---------- */
+function cellAnswer(L, p, row){
+  ctx.prog = p; ctx.row = row; ctx.topic = null;
+  return {text: SAY[L].cellIntro(PROG_NAMES[L][p], ROWNAME[L][row]) + "\n" + ROWS[row].v[p][L], src:["14j9Clhq"],
+    chips: FOLLOW[L].row.map((x, i) => [x, i]).filter(([, i]) => i !== row && i !== 0).slice(0, 3).map(([x]) => x)};
+}
+function progAnswer(L, p){
+  ctx.prog = p;
+  return {text: SAY[L].progIntro(PROG_NAMES[L][p]) + "\n" + [1,2,3,4,6,7].map(i => "- " + ROWS[i][L] + ": " + ROWS[i].v[p][L]).join("\n"), src:["14j9Clhq","1jDzcBPZ"], chips: FOLLOW[L].row.slice(5,8)};
+}
+function topicAnswer(L, t, hits){
+  const c = t[L], f = hits ? focused(t.id, hits) : {titleOnly:true};
+  ctx.topic = t.id;
+  const bullets = f.titleOnly ? c.p.slice(0, 3) : f.bullets.map(i => c.p[i]);
+  const showTable = c.table && (f.table || f.titleOnly);
+  const partial = bullets.length < c.p.length || (c.table && !showTable);
+  let text = SAY[L].topicIntro(c.t) + "\n" + (f.titleOnly ? c.s + "\n" : "") + bullets.map(x => "- " + x).join("\n");
+  if (showTable) text += "\n\n" + c.table.head.join(" | ") + "\n" + c.table.rows.map(r => r.join(" | ")).join("\n");
+  const chips = [];
+  if (partial) chips.push({label: tr(L, "Show all details", "هەموو وردەکارییەکان پیشان بدە", "اعرض كل التفاصيل"), action:{t:"full", id:t.id}});
+  FOLLOW[L].gen.filter(x => !norm(c.t).includes(norm(x).slice(0,10))).slice(0, 2).forEach(x => chips.push(x));
+  return {text, src:t.src, chips};
+}
+function fullTopic(L, id){
+  const t = TOPICS.find(x => x.id === id); if (!t) return null;
+  const c = t[L]; ctx.topic = id;
+  return {text: c.t + "\n" + c.s + "\n" + c.p.map(x => "- " + x).join("\n") + (c.table ? "\n\n" + c.table.head.join(" | ") + "\n" + c.table.rows.map(r => r.join(" | ")).join("\n") : ""), src:t.src, chips: FOLLOW[L].gen.slice(0, 3)};
+}
+function doAction(a, L){
+  if (a.t === "cell") return cellAnswer(L, a.p, a.row);
+  if (a.t === "row") { const R = ROWS[a.row]; ctx.row = a.row; return {text: SAY[L].rowIntro(ROWNAME[L][a.row]) + "\n" + PROGS.map(x => "- " + x[L] + ": " + R.v[x.id][L]).join("\n"), src:["14j9Clhq"]}; }
+  if (a.t === "prog") return progAnswer(L, a.p);
+  if (a.t === "full") return fullTopic(L, a.id);
+  if (a.t === "eng") { ctx.prog = a.p; ctx.row = 2; return engVerdict(L, a.test, a.n, a.p, a.field); }
+  if (a.t === "avg") { ctx.prog = a.p; ctx.row = 1; return avgVerdict(L, a.n, a.p); }
+  if (a.t === "age") { ctx.prog = a.p; ctx.row = 4; return ageVerdict(L, a.n, a.p); }
+  return null;
+}
+
+function finish(out, L, prefix){
+  out.text = (prefix || "") + out.text + (out.src ? "\n\n" + srcText(L, out.src) : "");
+  return out;
+}
+function localReply(raw, action){
+  if (action) { const L = replyLang; const o = doAction(action, L); return o ? finish(o, L) : {text: SAY[L].fallback[0]}; }
   const L = detectLang(raw), S = SAY[L]; replyLang = L;
   let q = norm(raw);
-  // greeting at the start: answer it, then handle the rest of the message
   let prefix = "";
   const g = SMALL.greet.map(norm).sort((a,b) => b.length - a.length).find(k => q === k || q.startsWith(k + " "));
   if (g) {
@@ -1080,65 +1289,74 @@ function localReply(raw){
     }
     prefix = pick(S.greetShort); q = rest;
   }
+  const st2 = smallTalk2(q, L); if (st2) { st2.text = prefix + st2.text; return st2; }
   const st = smallTalk(q, L); if (st) { st.text = prefix + st.text; return st; }
 
-  // admission: programme + requirement
-  let prog = null; for (const p of ["hd2","hd1","ma","phd"]) if (kwHits(q, PKW[p])) { prog = p; break; }
+  // "tell me more" about what we just discussed
+  if (isOnly(q, SMALL2.more.concat(["please","about","it","that","this","تکایە","دەربارەی","ئەوە","من فضلک","عن","ذلک"]))) {
+    if (ctx.topic) { const o = fullTopic(L, ctx.topic); if (o) return finish(o, L, prefix); }
+    if (ctx.prog) return finish(progAnswer(L, ctx.prog), L, prefix);
+    return {text: prefix + tr(L, "Of course! What would you like to know more about?", "بێگومان! دەتەوێت زیاتر دەربارەی چی بزانیت؟", "بالتأكيد! عن أي موضوع تود معرفة المزيد؟"), chips: FOLLOW[L].gen.slice(0,4)};
+  }
+
+  // reasoning on the visitor's own numbers (average, IELTS, age, points)
+  const rs = reason(q, L); if (rs) return finish(rs, L, prefix);
+
+  // admission table: programme + requirement
+  let prog = progOf(q);
   let row = -1, rsc = 0; RKW.forEach((r, i) => { const s = kwHits(q, r); if (s > rsc) { rsc = s; row = i; } });
   const tp = bestTopic(q);
-  let progScore = prog ? 4 : 0, rowScore = rsc * 4;
-  const followUp = !prog && row < 0 && ctx.prog && /^(and |what about|how about|و |وە |ئەی |ماذا عن|طیب)/.test(q);
-  if (followUp) { const p2 = Object.keys(PKW).find(p => kwHits(q, PKW[p])); if (p2) prog = p2; }
-
   const shortFollow = prog && row < 0 && ctx.row >= 0 && isOnly(q, [].concat(...Object.values(PKW), ["and","for","what about","how about","the","a","in","و","وە","ئەی","بۆ","چی","ماذا عن","عن","في","طیب","ال","ل"]));
   if (shortFollow) { row = ctx.row; rsc = 1; }
-  let out = null;
-  if ((prog || row >= 0) && progScore + rowScore + (row >= 0 && ctx.prog ? 2 : 0) >= tp.sc) {
+  const progScore = prog ? 4 : 0, rowScore = rsc * 4;
+  if ((prog || row >= 0) && progScore + rowScore + (row >= 0 && ctx.prog && !tp.sc ? 2 : 0) > tp.sc) {
     const p = prog || (row >= 0 ? ctx.prog : null);
-    if (p && row >= 0) {
-      const R = ROWS[row];
-      out = {text: S.cellIntro(PROG_NAMES[L][p], ROWNAME[L][row]) + "\n" + R.v[p][L], src:["14j9Clhq"], chips: FOLLOW[L].row.filter((_, i) => i !== row).slice(0,3)};
-    } else if (row >= 0) {
-      const R = ROWS[row];
-      out = {text: S.rowIntro(ROWNAME[L][row]) + "\n" + PROGS.map(x => "- " + x[L] + ": " + R.v[x.id][L]).join("\n"), src:["14j9Clhq"], chips: FOLLOW[L].row.filter((_, i) => i !== row).slice(0,3)};
-    } else {
-      out = {text: S.progIntro(PROG_NAMES[L][p]) + "\n" + [1,2,3,4,6,7].map(i => "- " + ROWS[i][L] + ": " + ROWS[i].v[p][L]).join("\n"), src:["14j9Clhq","1jDzcBPZ"], chips: FOLLOW[L].row.slice(5,8)};
+    if (p && row >= 0) return finish(cellAnswer(L, p, row), L, prefix);
+    if (row >= 0) {            // requirement known, programme unknown: ask
+      ctx.row = row;
+      const o = askProg(L, {t:"cell", row}, row === 0 || row === 4 ? ["ma","phd"] : ["hd1","ma","phd"]);
+      o.chips.push({label: tr(L, "All programmes", "هەموو جۆرەکان", "جميع الأنواع"), action:{t:"row", row}});
+      o.text = prefix + tr(L, `Sure, I can tell you about the ${ROWNAME.en[row]}. `, `بێگومان، دەتوانم دەربارەی ${ROWNAME.ckb[row]} پێت بڵێم. `, `بالتأكيد، يمكنني إخبارك عن ${ROWNAME.ar[row]}. `) + o.text;
+      return o;
     }
-    ctx.prog = p || ctx.prog; ctx.row = row;
-  } else if (tp.best && tp.sc >= 4) {
-    if (tp.best === "ret") {
-      const R = RETURN[L];
-      out = {text: S.topicIntro(R.t) + "\n" + R.s + "\n" + R.before.concat(R.after).map((s, i) => "- " + s[0] + ": " + s[1]).join("\n") + "\n\n" + R.q + "\n" + R.yes + ": " + R.yesText + "\n\n" + R.note, chips: FOLLOW[L].gen.slice(0,3)};
-    } else if (tp.best === "notes") {
-      out = {text: S.topicIntro(EXTRA.notes[L]) + "\n" + ADMNOTES[L].slice(0,6).map(x => "- " + x).join("\n"), src: ADMNOTES.src, chips: FOLLOW[L].row.slice(0,3)};
-    } else {
-      const c = tp.best[L];
-      out = {text: S.topicIntro(c.t) + "\n" + c.s + "\n" + c.p.map(x => "- " + x).join("\n") + (c.table ? "\n\n" + c.table.head.join(" | ") + "\n" + c.table.rows.map(r => r.join(" | ")).join("\n") : ""), src: tp.best.src, chips: FOLLOW[L].gen.filter(x => !norm(c.t).includes(norm(x).slice(0,10))).slice(0,3)};
-      ctx.topic = tp.best.id;
-    }
+    return finish(progAnswer(L, p), L, prefix);
   }
-  if (!out) {
-    const ex = FOLLOW[L].gen.slice(0,3);
-    return {text: prefix + pick(S.fallback) + "\n" + ex.map(x => "- " + x).join("\n") + "\n\n" + S.fallbackEnd, chips: ex};
+
+  // everything else: search every rule on the site and answer with the most relevant ones
+  const hits = retrieve(q);
+  let topic = tp.best && tp.sc >= 4 ? tp.best : null;
+  if (!topic && hits.length && hits[0].s >= 2.2) topic = hits[0].p.id === "ret" ? "ret" : hits[0].p.id === "notes" ? "notes" : TOPICS.find(t => t.id === hits[0].p.id);
+  if (topic === "ret") {
+    const R = RETURN[L]; ctx.topic = null;
+    return finish({text: S.topicIntro(R.t) + "\n" + R.s + "\n" + R.before.concat(R.after).map(s => "- " + s[0] + ": " + s[1]).join("\n") + "\n\n" + R.q + "\n" + R.yes + ": " + R.yesText + "\n\n" + R.note, chips: FOLLOW[L].gen.slice(0,3)}, L, prefix);
   }
-  out.text = prefix + out.text + (out.src ? "\n\n" + srcText(L, out.src) : "");
-  return out;
+  if (topic === "notes") {
+    const f = focused("notes", hits), items = (f.titleOnly ? [0,1,2,3] : f.bullets).map(i => ADMNOTES[L][i]);
+    return finish({text: S.topicIntro(EXTRA.notes[L]) + "\n" + items.map(x => "- " + x).join("\n"), src: ADMNOTES.src, chips: FOLLOW[L].row.slice(1,4)}, L, prefix);
+  }
+  if (topic) return finish(topicAnswer(L, topic, hits), L, prefix);
+
+  const ex = FOLLOW[L].gen.slice(0,3);
+  return {text: prefix + pick(S.fallback) + "\n" + ex.map(x => "- " + x).join("\n") + "\n\n" + S.fallbackEnd, chips: ex};
 }
 
 function showChips(list){
   const box = $("chips"); box.textContent = "";
-  (list && list.length ? list : (FOLLOW[replyLang] || FOLLOW[lang]).gen.slice(0,4)).forEach(q => { const c = el("button","chip",q); c.type = "button"; c.onclick = () => ask(q); box.append(c); });
+  (list && list.length ? list : (FOLLOW[replyLang] || FOLLOW[lang]).gen.slice(0,4)).forEach(item => {
+    const label = typeof item === "string" ? item : item.label, action = typeof item === "string" ? null : item.action;
+    const c = el("button","chip",label); c.type = "button"; c.onclick = () => ask(label, action); box.append(c);
+  });
 }
 
-async function ask(q){
+async function ask(q, action){
   q = (q || "").trim(); if (!q || busy) return;
   $("q").value = "";
   addMsg("user", q);
   if (!aiReady) {
     chatLog.push({role:"user",content:q});
-    const r = localReply(q), typing = addMsg("bot thinking", "…");
+    const r = localReply(q, action), typing = addMsg("bot thinking", "…");
     setBusy(true); $("stop").hidden = true;
-    await new Promise(res => setTimeout(res, 350 + Math.min(900, r.text.length * 2)));
+    await new Promise(res => setTimeout(res, 400 + Math.min(700, r.text.length * 1.5)));
     typing.className = "msg bot"; typing.textContent = r.text; $("log").scrollTop = $("log").scrollHeight;
     chatLog.push({role:"assistant",content:r.text}); showChips(r.chips); setBusy(false); return;
   }
