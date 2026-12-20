@@ -242,6 +242,7 @@ html[dir="rtl"] .contact b{text-transform:none;letter-spacing:0;font-size:13px}
 footer{background:var(--navy);color:var(--on-navy-2);font-size:13.5px}
 footer .wrap{padding-block:28px 32px;display:grid;gap:6px}
 footer strong{color:#fff;font-weight:600}
+footer .copy{margin-top:10px;padding-top:12px;border-top:1px solid rgba(255,255,255,.14);font-size:12.5px;opacity:.85}
 
 .chat-btn{position:fixed;z-index:40;inset-inline-end:calc(20px + env(safe-area-inset-right, 0px));bottom:calc(20px + env(safe-area-inset-bottom, 0px));width:58px;height:58px;border-radius:50%;border:0;background:var(--navy);color:#fff;display:grid;place-items:center;cursor:pointer;box-shadow:var(--shadow-lg);transition:transform .15s,background .15s}
 .chat-btn:hover{transform:scale(1.05);background:var(--navy-3)}
@@ -381,7 +382,7 @@ html[dir="rtl"] .send svg{transform:scaleX(-1)}
   </section>
 </main>
 </div>
-<footer><div class="wrap"><strong data-t="name"></strong><span data-t="footer"></span></div></footer>
+<footer><div class="wrap"><strong data-t="name"></strong><span data-t="footer"></span><small class="copy" data-t="copy"></small></div></footer>
 
 <div class="chat-hint" id="chat-hint" data-t="fab"></div>
 <button class="chat-btn" id="chat-btn" type="button" aria-label="Chat" aria-expanded="false" aria-controls="assistant">
@@ -437,6 +438,7 @@ en:{dir:"ltr",kicker:"Information desk",searchBtn:"Ask",heroSearch:"Ask a questi
  src:"Source",srcs:"Sources",
  ctEyebrow:"Visit us",ctTitle:"Office information",ctHoursL:"Working hours",ctHours:"Sunday – Thursday (8:30 am to 2:30 pm)",ctWhereL:"Location",ctWhere:"University of Sulaimani Presidency (first floor)",ctPhoneL:"Phone",ctPhone:"To be added",
  qrEyebrow:"QR code",qrTitle:"Print a code for the office wall",qrText:"Visitors scan it with their phone camera and land on this site. It points to the address you are viewing now.",
+ copy:"© 2026 Akar Saeed. All rights reserved. The instruction texts belong to the Ministry of Higher Education and Scientific Research.",
  footer:"Prepared for the Directorate of Scientific Affairs & Postgraduate, University of Sulaimani. Summaries of Ministry instructions for guidance; the official instruction prevails.",
  noAnswer:"I couldn't find that in the instructions summarised here. Please ask the office.",closest:"Closest topic on this page:",
  err:{rate_limited:"Too many questions at once. Please wait a moment and try again.",upstream_error:"The connection was interrupted. Please try again.",refused:"I can't answer that one. Please rephrase your question.",other:"Something went wrong. Please try again."},
@@ -472,6 +474,7 @@ ckb:{dir:"rtl",kicker:"ناوەندی زانیاری",searchBtn:"بپرسە",her
  src:"سەرچاوە",srcs:"سەرچاوەکان",
  ctEyebrow:"سەردانمان بکە",ctTitle:"زانیاریی نووسینگە",ctHoursL:"کاتی دەوام",ctHours:"یەکشەممە – پێنجشەممە (08:30 بۆ 02:30)",ctWhereL:"شوێن",ctWhere:"سەرۆکایەتیی زانکۆی سلێمانی (نهۆمی یەک)",ctPhoneL:"تەلەفۆن",ctPhone:"دواتر زیاد دەکرێت",
  qrEyebrow:"کۆدی QR",qrTitle:"کۆدێک بۆ دیواری نووسینگە چاپ بکە",qrText:"سەردانکەران بە کامێرای مۆبایلەکەیان دەیخوێننەوە و ڕاستەوخۆ دەگەنە ئەم ماڵپەڕە. کۆدەکە ئاماژە بەو ناونیشانە دەکات کە ئێستا لەسەریت.",
+ copy:"© ٢٠٢٦ ئاکار سەعید. هەموو مافەکان پارێزراون. دەقی ڕێنماییەکان موڵکی وەزارەتی خوێندنی باڵا و توێژینەوەی زانستییە.",
  footer:"ئامادەکراوە بۆ بەڕێوەبەرایەتیی کاروباری زانستی و خوێندنی باڵا، زانکۆی سلێمانی. ئەمە پوختەی ڕێنماییەکانی وەزارەتە بۆ ئاگاداری؛ دەقی فەرمیی ڕێنماییەکان بنەمایە.",
  noAnswer:"وەڵامی ئەمەم لەو ڕێنماییانەی لێرە پوختە کراون نەدۆزییەوە. تکایە پرسیار لە نووسینگە بکە.",closest:"نزیکترین بابەت لەم پەڕەیەدا:",
  err:{rate_limited:"لە یەک کاتدا پرسیاری زۆر کراوە. تکایە کەمێک چاوەڕێ بکە و دووبارە هەوڵ بدەرەوە.",upstream_error:"پەیوەندییەکە پچڕا. تکایە دووبارە هەوڵ بدەرەوە.",refused:"ناتوانم وەڵامی ئەم پرسیارە بدەمەوە. تکایە بە شێوەیەکی تر بیپرسە.",other:"هەڵەیەک ڕوویدا. تکایە دووبارە هەوڵ بدەرەوە."},
@@ -507,6 +510,7 @@ ar:{dir:"rtl",kicker:"مركز المعلومات",searchBtn:"اسأل",heroSear
  src:"المصدر",srcs:"المصادر",
  ctEyebrow:"زورونا",ctTitle:"معلومات المكتب",ctHoursL:"أوقات الدوام",ctHours:"الأحد – الخميس (08:30 إلى 02:30)",ctWhereL:"الموقع",ctWhere:"رئاسة جامعة السليمانية (الطابق الأول)",ctPhoneL:"الهاتف",ctPhone:"يضاف لاحقاً",
  qrEyebrow:"رمز QR",qrTitle:"اطبع رمزاً لجدار المكتب",qrText:"يمسحه الزائرون بكاميرا الهاتف فيصلون إلى هذا الموقع. يشير إلى العنوان الذي تتصفحه الآن.",
+ copy:"© ٢٠٢٦ آكار سعيد. جميع الحقوق محفوظة. نصوص التعليمات ملك لوزارة التعليم العالي والبحث العلمي.",
  footer:"أُعدّ لمديرية الشؤون العلمية والدراسات العليا، جامعة السليمانية. ملخصات لتعليمات الوزارة للإرشاد؛ والنص الرسمي هو المرجع.",
  noAnswer:"لم أجد ذلك في التعليمات الملخصة هنا. يرجى مراجعة المكتب.",closest:"أقرب موضوع في هذه الصفحة:",
  err:{rate_limited:"أسئلة كثيرة في وقت واحد. يرجى الانتظار قليلاً.",upstream_error:"انقطع الاتصال. يرجى المحاولة مجدداً.",refused:"لا أستطيع الإجابة عن هذا. يرجى إعادة الصياغة.",other:"حدث خطأ. يرجى المحاولة مجدداً."},
