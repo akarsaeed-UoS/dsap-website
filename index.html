@@ -113,6 +113,21 @@ html[dir="rtl"] .kicker{letter-spacing:0;font-size:14px}
 
 main{display:grid;grid-template-columns:minmax(0,1fr);gap:72px;padding-block:72px 96px}
 main>section{min-width:0}
+body.is-home main{display:none}
+body.is-page .hero,body.is-page .start{display:none}
+main>section{display:none}
+main>section.on{display:block}
+body.is-page main{padding-block:28px 80px;gap:0}
+.crumb{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);margin-bottom:28px;flex-wrap:wrap}
+.crumb a{color:var(--eb);font-weight:700;text-decoration:none}.crumb a:hover{text-decoration:underline}
+.crumb .sep{opacity:.6}
+.more-pages{margin-top:64px;padding-top:28px;border-top:1px solid var(--line)}
+.more-pages h2{font-size:18px;margin-bottom:14px;color:var(--navy)}
+.more-pages div{display:flex;flex-wrap:wrap;gap:10px}
+.more-pages a{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:999px;background:var(--surface);border:1px solid var(--line);text-decoration:none;font-weight:600;font-size:14.5px}
+.more-pages a:hover{border-color:var(--gold);color:var(--eb)}
+nav.main a[aria-current="page"]{color:var(--navy);box-shadow:inset 0 -2px 0 var(--gold);border-radius:0}
+
 .sec-head{display:grid;gap:8px;margin-bottom:24px;max-width:760px}
 .eyebrow{font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--eb);font-weight:700}
 html[dir="rtl"] .eyebrow{letter-spacing:0;text-transform:none;font-size:13.5px}
@@ -357,6 +372,7 @@ html[dir="rtl"] .send svg{transform:scaleX(-1)}
 
 <div class="wrap">
 <main>
+  <nav class="crumb" id="crumb" aria-label="Breadcrumb"><a href="#top" id="crumb-home"></a><span class="sep" aria-hidden="true">›</span><span id="crumb-cur" aria-current="page"></span></nav>
   <section id="admission" aria-labelledby="adm-h">
     <div class="sec-head"><span class="eyebrow" data-t="admEyebrow"></span><h2 id="adm-h" data-t="admTitle"></h2><p data-t="admText"></p></div>
     <div class="seg" id="prog-tabs" role="group"></div>
@@ -417,6 +433,7 @@ html[dir="rtl"] .send svg{transform:scaleX(-1)}
     <div class="card docs" id="doc-list"></div>
     <div class="card ft" id="ft-results" hidden></div>
   </section>
+  <nav class="more-pages" aria-labelledby="mp-h"><h2 id="mp-h"></h2><div id="more-pages"></div></nav>
 </main>
 </div>
 <footer id="contact"><div class="wrap"><div class="f-top"><div><strong data-t="name"></strong><span data-t="footer"></span></div><div><b data-t="ctHoursL"></b><span data-t="ctHours"></span><b data-t="ctWhereL" style="margin-top:6px"></b><span data-t="ctWhere"></span></div></div><small class="copy" data-t="copy"></small></div></footer>
@@ -984,7 +1001,7 @@ function applyLang(){
   $("doc-q").placeholder = L.search;
   $("hs-q").placeholder = L.heroSearch;
   document.querySelectorAll(".lang button").forEach(b => b.setAttribute("aria-pressed", b.dataset.lang === lang));
-  renderJump(); renderAdmission(); renderTopics(); renderReturn(); renderDocCats(); renderDocs(); renderFT(); renderFees(); renderJournals(); renderChips(); calc();
+  renderJump(); renderAdmission(); renderTopics(); renderReturn(); renderDocCats(); renderDocs(); renderFT(); renderFees(); renderJournals(); renderChips(); calc(); pageLabels();
   if (!chatLog.length) { $("log").textContent = ""; addMsg("bot", L.greet); }
 }
 
@@ -1024,6 +1041,43 @@ const TILES = [
   {id:"rules",k:"rules",svg:'<path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/>',en:"Exams, thesis and discipline",ckb:"تاقیکردنەوە، نامە و دیسپلین",ar:"الامتحانات والرسالة والانضباط"},
 ];
 
+
+
+/* ---------- pages ---------- */
+const PAGES = ["admission","fees","cert","plan","journals","rules","docs"];
+const PG_UI = {ckb:{home:"سەرەکی",more:"بەشەکانی تر"}, ar:{home:"الرئيسية",more:"أقسام أخرى"}, en:{home:"Home",more:"Other sections"}};
+let curPage = null;
+function pageName(id){
+  const L = T[lang];
+  return id === "fees" ? SITE.FEE_T[lang].nav : id === "journals" ? SITE.JOUR_T[lang].nav : L.nav[{admission:"adm",cert:"cert",plan:"plan",rules:"rules",docs:"docs"}[id]];
+}
+function pageLabels(){
+  const P = PG_UI[lang];
+  $("crumb-home").textContent = P.home; $("mp-h").textContent = P.more;
+  $("crumb-cur").textContent = curPage ? pageName(curPage) : "";
+  const box = $("more-pages"); box.textContent = "";
+  PAGES.filter(p => p !== curPage).forEach(p => { const a = el("a", null, pageName(p)); a.href = "#" + p; box.append(a); });
+  document.querySelectorAll("#jump a").forEach(a => { if (a.getAttribute("href") === "#" + curPage) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
+  document.title = (curPage ? pageName(curPage) + " · " : "") + T[lang].name;
+}
+function route(){
+  const id = decodeURIComponent(location.hash.slice(1));
+  const target = id ? document.getElementById(id) : null;
+  const sec = target ? target.closest("main > section") : null;
+  curPage = sec ? sec.id : null;
+  document.body.classList.toggle("is-page", !!sec);
+  document.body.classList.toggle("is-home", !sec);
+  document.querySelectorAll("main > section").forEach(s => s.classList.toggle("on", s === sec));
+  pageLabels();
+  if (sec && target !== sec) {
+    if (target.tagName === "DETAILS") target.open = true;
+    requestAnimationFrame(() => target.scrollIntoView({behavior:"smooth", block:"start"}));
+  } else if (!sec && target && target.id !== "top") {
+    requestAnimationFrame(() => target.scrollIntoView({behavior:"smooth"}));
+  } else window.scrollTo(0, 0);
+}
+function goTo(id){ if (location.hash === "#" + id) route(); else location.hash = id; }
+window.addEventListener("hashchange", route);
 
 /* tuition fees */
 let feeProg = "ma";
@@ -1789,7 +1843,7 @@ function doAction(a, L){
   if (a.t === "full") return fullTopic(L, a.id);
   if (a.t === "eng") { ctx.prog = a.p; ctx.row = 2; return engVerdict(L, a.test, a.n, a.p, a.field); }
   if (a.t === "avg") { ctx.prog = a.p; ctx.row = 1; return avgVerdict(L, a.n, a.p); }
-  if (a.t === "goto") { openChat(false); const t = document.getElementById(a.id); if (t) t.scrollIntoView({behavior:"smooth"}); return {text: tr(L, "Here it is on the page.", "ئەوەتا لە پەڕەکەدا.", "ها هو في الصفحة.")}; }
+  if (a.t === "goto") { openChat(false); goTo(a.id); return {text: tr(L, "Here it is on the page.", "ئەوەتا لە پەڕەکەدا.", "ها هو في الصفحة.")}; }
   if (a.t === "ft") { return docAnswer(L, a.q, ftSearch(a.q, 3)) || {text: FT_TXT.botNone[L]}; }
   if (a.t === "open") { window.open(a.url, "_blank", "noopener"); return {text: tr(L, "I've opened the document in a new tab.", "بەڵگەنامەکەم لە تابێکی نوێدا کردەوە.", "فتحت الوثيقة في تبويب جديد.")}; }
   if (a.t === "age") { ctx.prog = a.p; ctx.row = 4; return ageVerdict(L, a.n, a.p); }
@@ -1941,6 +1995,7 @@ document.querySelectorAll(".lang button").forEach(b => b.onclick = () => {
 const SELF_URL = location.href.split("#")[0];
 
 applyLang();
+route();
 (async () => {
   try { sample = window.claude && window.claude.use ? await window.claude.use("sample") : null; } catch(e){ sample = null; }
   aiReady = !!sample; sampleChecked = true;
