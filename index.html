@@ -303,9 +303,9 @@ footer .copy{margin-top:20px;padding-top:12px;border-top:1px solid rgba(255,255,
 .chat-btn .badge-dot{position:absolute;top:3px;inset-inline-end:3px;width:13px;height:13px;border-radius:50%;background:var(--gold);border:2px solid #fff}
 .chat-hint{position:fixed;z-index:39;inset-inline-end:calc(88px + env(safe-area-inset-right, 0px));bottom:calc(32px + env(safe-area-inset-bottom, 0px));background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:7px 14px;font-size:14px;font-weight:500;box-shadow:var(--shadow);white-space:nowrap;cursor:pointer}
 @media (max-width:520px){.chat-hint{display:none}}
-.chat-panel{position:fixed;z-index:41;inset-inline-end:calc(20px + env(safe-area-inset-right, 0px));bottom:calc(90px + env(safe-area-inset-bottom, 0px));width:min(380px,calc(100vw - 32px));height:min(560px,calc(100vh - 120px));background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-lg);display:flex;flex-direction:column;overflow:hidden;animation:pop .18s ease-out}
-@keyframes pop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-@media (max-width:520px){.chat-panel{inset:auto 0 0 0;width:100%;height:min(86vh,640px);border-radius:16px 16px 0 0;border-bottom:0}.chat-open .chat-btn{display:none}}
+.chat-panel{position:fixed;z-index:41;inset-inline-end:calc(20px + env(safe-area-inset-right, 0px));bottom:calc(90px + env(safe-area-inset-bottom, 0px));width:min(380px,calc(100vw - 32px));height:min(560px,calc(100vh - 120px));background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-lg);display:flex;flex-direction:column;overflow:hidden;transform-origin:bottom right}
+html[dir="rtl"] .chat-panel{transform-origin:bottom left}
+@media (max-width:520px){.chat-panel{inset:auto 0 0 0;width:100%;height:min(86vh,640px);border-radius:16px 16px 0 0;border-bottom:0}.chat-open .chat-btn{display:none}.chat-head{touch-action:none;cursor:grab;position:relative;padding-top:20px}.chat-head::before{content:"";position:absolute;top:7px;left:50%;width:38px;height:5px;margin-left:-19px;border-radius:3px;background:rgba(255,255,255,.35)}}
 .chat-head{display:flex;align-items:center;gap:12px;padding:14px 16px;background:var(--navy);color:#fff;flex:none}
 .chat-av{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.12);display:grid;place-items:center;flex:none;position:relative}
 .chat-av svg{width:20px;height:20px}
@@ -331,6 +331,25 @@ html[dir="rtl"] .send svg{transform:scaleX(-1)}
 .send:disabled{opacity:.5;cursor:default}
 .stopb{font:inherit;font-size:13px;border:1px solid var(--line-2);background:var(--surface);color:var(--ink);border-radius:999px;padding:0 12px;cursor:pointer}
 .chat-foot{font-size:11.5px;color:var(--muted);padding:0 14px 10px;background:var(--surface);flex:none;text-align:center}
+
+/* ---- Apple-style polish ---- */
+:root{font-optical-sizing:auto;-webkit-font-smoothing:antialiased}
+html[lang="en"] h1,html[lang="en"] h2{letter-spacing:-.02em}
+html[lang="en"] .hero h1{line-height:1.12}
+html[lang="en"] h3{letter-spacing:-.01em}
+html[lang="en"] .eyebrow,html[lang="en"] .kicker{letter-spacing:.06em}
+header.site{background:color-mix(in srgb,var(--surface) 78%,transparent);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 8px 24px -16px rgba(12,35,64,.25)}
+.chat-hint{background:color-mix(in srgb,var(--surface) 82%,transparent);-webkit-backdrop-filter:blur(16px) saturate(180%);backdrop-filter:blur(16px) saturate(180%);font-weight:600}
+@media (prefers-reduced-transparency:reduce),(prefers-contrast:more){header.site,.chat-hint{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media (prefers-contrast:more){header.site{border-bottom-width:4px}.tile,.card{border-color:var(--ink-2)}}
+:where(button,a,summary){-webkit-tap-highlight-color:transparent}
+:where(.hero-search button,.btn-navy,.more-pages a,.feat>*,.lang button,.theme-btn,.seg button,.chip,.tile,nav.main a,.crumb a){transition:transform .1s ease-out,background-color .15s,border-color .15s,color .15s,box-shadow .15s}
+:where(.hero-search button,.btn-navy,.more-pages a,.feat>*,.lang button,.theme-btn,.seg button,.chip,nav.main a,.crumb a):active{transform:scale(.97)}
+.tile:active{transform:scale(.98)}
+.chat-btn{transition:transform .1s ease-out,background .15s}
+.chat-btn:active{transform:scale(.92)}
+.feat>*:hover{box-shadow:var(--shadow-lg)}
+summary:active .chev{transform:scale(.9)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}html{scroll-behavior:auto}}
 
 :root[data-theme="dark"] .seg button[aria-pressed="true"],:root[data-theme="dark"] .chip[aria-pressed="true"]{background:var(--gold);border-color:var(--gold);color:#14213d}
@@ -1158,18 +1177,88 @@ $("jr-q").addEventListener("input", renderJournals);
 
 /* chat widget */
 let chatSeen = false;
-function openChat(open){
-  const p = $("assistant"), b = $("chat-btn");
-  p.hidden = !open; b.setAttribute("aria-expanded", open);
+/* springs: damping ratio + response (s), optional initial velocity in "distances per second" */
+const LINEAR_OK = (() => { try { return CSS.supports("animation-timing-function","linear(0, 1)"); } catch(e){ return false; } })();
+function spring({damping = 1, response = 0.35, velocity = 0} = {}){
+  const w0 = 2 * Math.PI / response, pts = []; let t = 0, x = 0; const dt = 1/60;
+  const f = damping >= 1
+    ? t => 1 - Math.exp(-w0*t) * (1 + (w0 - velocity) * t)
+    : (wd => t => 1 - Math.exp(-damping*w0*t) * (Math.cos(wd*t) + ((damping*w0 - velocity)/wd) * Math.sin(wd*t)))(w0*Math.sqrt(1 - damping*damping));
+  for (; t < 1.5; t += dt){ x = f(t); pts.push(x); if (t > 0.08 && Math.abs(1 - x) < 0.001 && Math.abs(f(t+dt) - x) < 0.0005) break; }
+  pts.push(1);
+  const duration = Math.round(pts.length * dt * 1000);
+  return LINEAR_OK ? {duration, easing: "linear(" + pts.map(v => +v.toFixed(4)).join(",") + ")"} : {duration: Math.min(duration, 420), easing: "cubic-bezier(.2,.8,.2,1)"};
+}
+const RM = matchMedia("(prefers-reduced-motion: reduce)"), MOBILE = matchMedia("(max-width:520px)");
+let chatIsOpen = false, chatAnim = null;
+function panelStates(){
+  if (RM.matches) return [{opacity:0, transform:"none"}, {opacity:1, transform:"none"}];
+  if (MOBILE.matches) return [{opacity:1, transform:"translateY(100%)"}, {opacity:1, transform:"translateY(0px)"}];
+  return [{opacity:0, transform:"translateY(12px) scale(0.92)"}, {opacity:1, transform:"translateY(0px) scale(1)"}];
+}
+function animatePanel(open, velocity = 0, fromOverride){
+  const p = $("assistant"), [closed, opened] = panelStates();
+  let from = fromOverride || (open ? closed : opened);
+  if (chatAnim){ const cs = getComputedStyle(p); from = {opacity: cs.opacity, transform: cs.transform === "none" ? opened.transform : cs.transform}; chatAnim.cancel(); chatAnim = null; }
+  p.hidden = false;
+  if (!p.animate){ p.hidden = !open; return; }
+  const sp = RM.matches ? {duration: 180, easing: "ease-out"} : spring({damping: MOBILE.matches ? (velocity ? 0.85 : 1) : 1, response: MOBILE.matches ? 0.32 : 0.34, velocity});
+  const anim = chatAnim = p.animate([from, open ? opened : closed], {...sp, fill: "forwards"});
+  anim.onfinish = () => { if (chatAnim !== anim) return; if (!open) p.hidden = true; anim.cancel(); chatAnim = null; p.style.transform = ""; };
+}
+function openChat(open, velocity){
+  if (open === chatIsOpen && !velocity) return;
+  chatIsOpen = open;
+  const b = $("chat-btn");
+  b.setAttribute("aria-expanded", open);
   $("ic-chat").toggleAttribute("hidden", open); $("ic-close").toggleAttribute("hidden", !open);
   document.body.classList.toggle("chat-open", open);
-  if (open) { loadFT(); $("chat-hint").hidden = true; $("chat-dot").toggleAttribute("hidden", true); chatSeen = true; setTimeout(() => $("q").focus(), 50); $("log").scrollTop = $("log").scrollHeight; }
+  animatePanel(open, velocity || 0, open ? null : (dragFrom || null)); dragFrom = null;
+  if (open) { loadFT(); $("chat-hint").hidden = true; $("chat-dot").toggleAttribute("hidden", true); chatSeen = true; setTimeout(() => $("q").focus({preventScroll:true}), 60); $("log").scrollTop = $("log").scrollHeight; }
+  else if (document.activeElement && $("assistant").contains(document.activeElement)) b.focus({preventScroll:true});
 }
-$("chat-btn").onclick = () => openChat($("assistant").hidden);
+/* phone: drag the sheet down by its header */
+let dragFrom = null;
+(() => {
+  const head = document.querySelector("#assistant .chat-head"), p = $("assistant");
+  let drag = null;
+  const rubber = (over, size, c = 0.55) => (over * size * c) / (size + c * Math.abs(over));
+  head.addEventListener("pointerdown", e => {
+    if (!MOBILE.matches || e.target.closest("button")) return;
+    if (chatAnim){ const m = new DOMMatrix(getComputedStyle(p).transform); chatAnim.cancel(); chatAnim = null; p.style.transform = "translateY(" + m.m42 + "px)"; }
+    const m = new DOMMatrix(getComputedStyle(p).transform);
+    drag = {y0: e.clientY, start: m.m42, h: p.offsetHeight, hist: [[e.timeStamp, e.clientY]], locked: false};
+    head.setPointerCapture(e.pointerId);
+  });
+  head.addEventListener("pointermove", e => {
+    if (!drag) return;
+    const dy = e.clientY - drag.y0;
+    if (!drag.locked && Math.abs(dy) < 6) return;
+    drag.locked = true;
+    let y = drag.start + dy; if (y < 0) y = rubber(y, drag.h);
+    p.style.transform = "translateY(" + y + "px)";
+    drag.hist.push([e.timeStamp, e.clientY]); if (drag.hist.length > 6) drag.hist.shift();
+  });
+  const end = e => {
+    if (!drag) return;
+    const d = drag; drag = null;
+    if (!d.locked) { p.style.transform = ""; return; }
+    const m = new DOMMatrix(getComputedStyle(p).transform), y = m.m42;
+    const [t0, y0] = d.hist[0], [t1, y1] = d.hist[d.hist.length - 1];
+    const v = t1 > t0 ? (y1 - y0) / (t1 - t0) * 1000 : 0;            /* px/s */
+    const projected = y + (v / 1000) * 0.998 / (1 - 0.998);
+    const from = {opacity: 1, transform: "translateY(" + y + "px)"};
+    p.style.transform = "";
+    if (projected > d.h * 0.4) { dragFrom = from; const rel = (d.h - y) > 1 ? v / (d.h - y) : 0; chatIsOpen = true; openChat(false, rel || 0.0001); }
+    else { const rel = y !== 0 ? -v / y : 0; animatePanel(true, Math.max(-20, Math.min(20, rel)), from); }
+  };
+  head.addEventListener("pointerup", end); head.addEventListener("pointercancel", end);
+})();
+$("chat-btn").onclick = () => openChat(!chatIsOpen);
 $("chat-x").onclick = () => openChat(false);
 $("chat-hint").onclick = () => openChat(true);
 $("f-bot").onclick = () => openChat(true);
-document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("assistant").hidden) openChat(false); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && chatIsOpen) openChat(false); });
 $("hero-search").addEventListener("submit", e => { e.preventDefault(); const v = $("hs-q").value.trim(); openChat(true); if (v) { $("hs-q").value = ""; ask(v); } });
 
 function renderAdmission(){
